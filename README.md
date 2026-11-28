@@ -3,6 +3,7 @@
 <div align="center">
 
 [![CI/CD Pipeline](https://github.com/imunmesh/Skill-Duels/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/imunmesh/Skill-Duels/actions)
+[![Live Deployment](https://img.shields.io/badge/Live%20App-Render-46E3B7?logo=render&logoColor=white)](https://skill-duel-kzr9.onrender.com)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
 [![Node.js](https://img.shields.io/badge/Node.js-v18%20%7C%20v20-339933?logo=node.js&logoColor=white)](#)
 [![React](https://img.shields.io/badge/React-18.2-61DAFB?logo=react&logoColor=black)](#)
@@ -16,7 +17,11 @@
   Real-time 1v1 multiplayer duels, server-authoritative countdowns, dynamic speed bonuses, anti-cheat protection, daily streak tracking, and competitive rank tiers.
 </p>
 
-[Explore Documentation](#-documentation-hub) • [Quickstart Guide](#-quickstart--local-setup) • [Architecture](#-system-architecture) • [API & Sockets](#-api--socketio-specifications)
+<p align="center">
+  🌐 <strong>Live Production Arena:</strong> <a href="https://skill-duel-kzr9.onrender.com">https://skill-duel-kzr9.onrender.com</a>
+</p>
+
+[🚀 Play Live Arena](https://skill-duel-kzr9.onrender.com) • [Explore Documentation](#-documentation-hub) • [Quickstart Guide](#-quickstart--local-setup) • [Architecture](#-system-architecture) • [API & Sockets](#-api--socketio-specifications)
 
 </div>
 
@@ -160,7 +165,7 @@ flowchart TD
 |---|---|
 | **GitHub Actions** | Automated CI matrix (Node 18.x & 20.x, Linting, Unit & Acceptance Tests, Vite Build) |
 | **ESLint & Prettier** | Code cleanliness, standard formatting, and syntax validation |
-| **Render** | Continuous production deployment for full-stack web services |
+| **Render** | Continuous production deployment for full-stack web services ([Live Deployment](https://skill-duel-kzr9.onrender.com)) |
 
 ---
 
