@@ -4,6 +4,19 @@ const dotenv = require('dotenv');
 
 dotenv.config();
 
+// Safety guard: Refuse to run dev seeding in production (NFR-03, Task 3)
+if (process.env.NODE_ENV === 'production') {
+  console.error('[Seed] ABORTED: Dev database seeding is strictly forbidden in production (NODE_ENV === "production").');
+  process.exit(1);
+}
+
+// Require explicit flag for dev seed execution
+const hasExplicitFlag = process.argv.includes('--allow-dev-seed') || process.env.ALLOW_DEV_SEED === 'true';
+if (!hasExplicitFlag) {
+  console.error('[Seed] Dev seed aborted: Requires explicit flag. Run with `node src/scripts/seed.js --allow-dev-seed` or set ALLOW_DEV_SEED=true.');
+  process.exit(1);
+}
+
 const User = require('../models/User');
 const Category = require('../models/Category');
 const Question = require('../models/Question');

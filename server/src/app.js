@@ -71,7 +71,9 @@ app.get('/api/stats', async (req, res) => {
 
 // Mount Feature API Routes
 app.use('/api/auth', authRoutes);
-app.use('/api/test', testRoutes);
+if (process.env.NODE_ENV !== 'production') {
+  app.use('/api/test', testRoutes);
+}
 app.use('/api/categories', categoryRoutes);
 app.use('/api/questions', questionRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);

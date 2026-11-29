@@ -595,45 +595,6 @@ export const App = () => {
           }
         />
 
-        {/* Standalone Fullscreen Pong Game Playground Route */}
-        <Route
-          path="/game"
-          element={
-            <div style={{ position: 'relative', width: '100%', height: 'calc(100vh - 64px)', background: '#000000', overflow: 'hidden' }}>
-              <PromptingIsAllYouNeed
-                words={["SKILLDUELS", "1V1 BATTLE ARENA"]}
-                color="#FFFFFF"
-                hitColor="#333333"
-                backgroundColor="#000000"
-                ballColor="#FFFFFF"
-                paddleColor="#FFFFFF"
-                opacity={1}
-                className="w-full h-full"
-                style={{ position: 'relative', zIndex: 1 }}
-              />
-            </div>
-          }
-        />
-
-        {/* Modern Animated Hero / Matrix Raining Letters Playground Route */}
-        <Route
-          path="/matrix"
-          element={
-            <div style={{ position: 'relative', width: '100%', height: 'calc(100vh - 64px)', overflow: 'hidden' }}>
-              <RainingLetters
-                phrases={[
-                  'SKILLDUELS ARENA',
-                  '1V1 CODE COMBAT',
-                  'REAL-TIME CS TRIVIA',
-                  'PROVE YOUR KNOWLEDGE',
-                  'CLIMB TO CONQUEROR',
-                  'ENTER THE ARENA'
-                ]}
-              />
-            </div>
-          }
-        />
-
         {/* Catch-all Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
