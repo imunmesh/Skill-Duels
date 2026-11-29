@@ -140,8 +140,12 @@ export const ResultPage = ({ matchResult, onPlayAgain, onBackToArena, onMatchFou
           >
             {matchResult?.reason === 'tab_switch_forfeit'
               ? isWinner
-                ? 'Victory by Forfeit!'
+                ? 'Victory by forfeit'
                 : 'Disqualified!'
+              : isForfeit
+              ? isWinner
+                ? 'Victory by forfeit'
+                : 'You forfeited this match'
               : isWinner
               ? 'Victory!'
               : isDraw
@@ -156,8 +160,10 @@ export const ResultPage = ({ matchResult, onPlayAgain, onBackToArena, onMatchFou
                 : 'You were kicked from the duel for switching tabs 3 times. Fair play rules strictly forbid navigating away.'
               : matchResult?.reason === 'opponent_forfeit'
               ? isWinner
-                ? 'Your opponent forfeited by disconnecting. Victory awarded to you!'
-                : 'You forfeited the match by disconnecting.'
+                ? 'Your opponent left. You win by forfeit.'
+                : matchResult?.wasTimeout
+                ? 'You were away too long, so the match was forfeited.'
+                : 'You forfeited this match.'
               : isWinner
               ? 'Outstanding performance! You outscored your opponent.'
               : isDraw
@@ -279,10 +285,15 @@ export const ResultPage = ({ matchResult, onPlayAgain, onBackToArena, onMatchFou
             <Zap size={22} color="#f59e0b" />
             <div style={{ textAlign: 'left' }}>
               <div style={{ fontWeight: 800, fontSize: '1.15rem', color: '#fcd34d' }}>
-                +{xpGained || (isWinner ? 50 : 15)} XP Earned
+                +{xpGained} XP Earned
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                {isWinner ? 'Match Victory Bonus' : 'Match Completion Bonus'} &bull; Total: {finalXP} XP
+                {isForfeit
+                  ? (matchResult?.xpExplanation || (xpGained > 0 ? 'Forfeit win +10 XP' : 'Match ended early, no XP awarded'))
+                  : isWinner
+                  ? 'Match Victory Bonus'
+                  : 'Match Completion Bonus'}{' '}
+                &bull; Total: {finalXP} XP
               </div>
             </div>
           </div>
@@ -342,20 +353,35 @@ export const ResultPage = ({ matchResult, onPlayAgain, onBackToArena, onMatchFou
 
         {/* Action Buttons: Rematch & Back to Arena */}
         <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' }}>
-          <RematchButton
-            matchId={matchResult?.matchId}
-            opponentName={opponentResult?.username || 'Opponent'}
-            isForfeit={isForfeit}
-            onMatchFound={(matchData) => {
-              if (onMatchFound) {
-                onMatchFound(matchData);
-              } else {
-                localStorage.setItem('skillduels_active_match', JSON.stringify(matchData));
-                localStorage.removeItem('skillduels_final_result');
-                navigate(`/match/${matchData.matchId}`);
-              }
-            }}
-          />
+          {!isForfeit ? (
+            <RematchButton
+              matchId={matchResult?.matchId}
+              opponentName={opponentResult?.username || 'Opponent'}
+              isForfeit={isForfeit}
+              onMatchFound={(matchData) => {
+                if (onMatchFound) {
+                  onMatchFound(matchData);
+                } else {
+                  localStorage.setItem('skillduels_active_match', JSON.stringify(matchData));
+                  localStorage.removeItem('skillduels_final_result');
+                  navigate(`/match/${matchData.matchId}`);
+                }
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (onPlayAgain) onPlayAgain();
+                else navigate('/arena');
+              }}
+              className="btn btn-primary"
+              style={{ fontSize: '1rem', padding: '0.75rem 1.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <Swords size={18} />
+              <span>Find Opponent</span>
+            </button>
+          )}
 
           <button
             type="button"

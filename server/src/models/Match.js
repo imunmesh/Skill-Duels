@@ -85,7 +85,7 @@ const MatchSchema = new mongoose.Schema(
     },
     reason: {
       type: String,
-      enum: ['normal', 'opponent_forfeit', 'tab_switch_forfeit', 'draw'],
+      enum: ['normal', 'opponent_forfeit', 'tab_switch_forfeit', 'draw', 'abandoned'],
       default: 'normal',
     },
     totalQuestions: {

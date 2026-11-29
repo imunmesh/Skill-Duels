@@ -21,6 +21,69 @@ class MatchManager {
     this.userToMatch = new Map();
     // Map of socketId -> matchId
     this.socketToMatch = new Map();
+    // Map of userId -> Array<timestamp> (for repeat leaver cooldown tracking)
+    this.userForfeits = new Map();
+  }
+
+  /**
+   * Track user forfeit timestamps for daily rate and cooldown
+   */
+  recordUserForfeit(userId) {
+    if (!userId) return;
+    const idStr = userId.toString();
+    const now = Date.now();
+    const list = this.userForfeits.get(idStr) || [];
+    const cutoff = now - 24 * 60 * 60 * 1000;
+    const recent = list.filter((ts) => ts > cutoff);
+    recent.push(now);
+    this.userForfeits.set(idStr, recent);
+  }
+
+  getDailyForfeitCount(userId) {
+    if (!userId) return 0;
+    const list = this.userForfeits.get(userId.toString()) || [];
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    return list.filter((ts) => ts > cutoff).length;
+  }
+
+  getForfeitCooldownRemaining(userId) {
+    if (!userId) return 0;
+    const count = this.getDailyForfeitCount(userId);
+    if (count < 3) return 0;
+    const list = this.userForfeits.get(userId.toString()) || [];
+    const last = list[list.length - 1] || 0;
+    const cooldownMs = 5 * 60 * 1000; // 5 minute cooldown
+    const remainingMs = last + cooldownMs - Date.now();
+    return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
+  }
+
+  /**
+   * Handle deliberate match exit by player
+   */
+  async leaveMatch(io, socketId, matchId) {
+    const targetMatchId = matchId || this.socketToMatch.get(socketId);
+    if (!targetMatchId) {
+      return { success: false, message: 'No match found for this socket' };
+    }
+
+    const match = this.matches.get(targetMatchId);
+    if (!match || match.state === 'finished') {
+      return { success: false, message: 'Match not found or already finished' };
+    }
+
+    const leaver = Object.values(match.players).find((p) => p.socketId === socketId);
+    if (!leaver) {
+      return { success: false, message: 'Player not recognized in this match' };
+    }
+
+    const opponent = Object.values(match.players).find((p) => p.userId !== leaver.userId);
+    console.log(`[Match Engine] Player ${leaver.username} deliberately left match ${targetMatchId}. Ending immediately.`);
+
+    this.recordUserForfeit(leaver.userId);
+
+    // Deliberate leave: opponent does not wait; match ends immediately with forfeit win
+    await this.endMatch(io, targetMatchId, 'opponent_forfeit', opponent ? opponent.userId : null, leaver.userId);
+    return { success: true };
   }
 
   /**
@@ -395,14 +458,21 @@ class MatchManager {
 
   /**
    * Conclude the match and calculate final results (FR-02, Student 5 hook)
+   * Idempotent: checks state first and clears timers.
    */
-  async endMatch(io, matchId, reason = 'normal', forfeitWinnerId = null) {
+  async endMatch(io, matchId, reason = 'normal', forfeitWinnerId = null, leaverUserId = null) {
     const match = this.matches.get(matchId);
     if (!match || match.state === 'finished') return;
 
     match.state = 'finished';
-    if (match.timer) clearInterval(match.timer);
-    if (match.forfeitTimer) clearTimeout(match.forfeitTimer);
+    if (match.timer) {
+      clearInterval(match.timer);
+      match.timer = null;
+    }
+    if (match.forfeitTimer) {
+      clearTimeout(match.forfeitTimer);
+      match.forfeitTimer = null;
+    }
 
     const playersList = Object.values(match.players);
     const p1 = playersList[0];
@@ -413,7 +483,21 @@ class MatchManager {
       if (p1.score > p2.score) winnerId = p1.userId;
       else if (p2.score > p1.score) winnerId = p2.userId;
       else winnerId = null; // Draw
+    } else if (reason === 'abandoned') {
+      winnerId = null; // Both players gone
     }
+
+    // Resolve leaver if forfeit
+    let resolvedLeaverId = leaverUserId;
+    if (!resolvedLeaverId && (reason === 'opponent_forfeit' || reason === 'tab_switch_forfeit') && winnerId) {
+      const loser = playersList.find((p) => p.userId !== winnerId);
+      if (loser) resolvedLeaverId = loser.userId;
+    }
+
+    const isForfeit = reason === 'opponent_forfeit' || reason === 'tab_switch_forfeit';
+    const p1AnswersCount = p1.answers ? Object.keys(p1.answers).length : 0;
+    const p2AnswersCount = p2.answers ? Object.keys(p2.answers).length : 0;
+    const answeredCount = Math.max(p1AnswersCount, p2AnswersCount);
 
     // Call XP Hook for Student 5
     const xpAwards = await awardMatchXP({
@@ -431,16 +515,34 @@ class MatchManager {
       matchId,
       reason,
       winnerId,
-      isDraw: winnerId === null,
+      isDraw: winnerId === null && !isForfeit,
+      isForfeit,
+      leaverUserId: resolvedLeaverId,
+      answeredCount,
+      xpExplanation: isForfeit ? (answeredCount < 2 ? 'Match ended early, no XP awarded' : 'Forfeit win +10 XP') : '',
       finalScores: this.getScores(match),
       players: playersList.map((p) => {
         const uId = p.userId?.toString();
         const award = xpAwards[p.userId] || (uId && xpAwards[uId]) || {};
+        const isWinner = p.userId === winnerId;
+        const isLeaver = resolvedLeaverId && p.userId === resolvedLeaverId;
+
+        let xpExplanation = '';
+        if (isForfeit) {
+          if (isWinner) {
+            xpExplanation = answeredCount < 2 ? 'Match ended early, no XP awarded' : 'Forfeit win +10 XP';
+          } else {
+            xpExplanation = 'Match forfeited (0 XP)';
+          }
+        }
+
         return {
           userId: p.userId,
           username: p.username,
           score: p.score,
-          isWinner: p.userId === winnerId,
+          isWinner,
+          isLeaver,
+          xpExplanation,
           xpAwarded: award.totalXpGain || award.xpAwarded || 0,
           streakBonus: award.streakBonus || 0,
           streakExtended: Boolean(award.streakExtended),
@@ -456,7 +558,7 @@ class MatchManager {
     };
 
     io.to(match.room).emit('match_ended', finalPayload);
-    console.log(`[Match Engine] Match ${matchId} concluded. Winner: ${winnerId || 'Draw'}`);
+    console.log(`[Match Engine] Match ${matchId} concluded. Reason: ${reason}, Winner: ${winnerId || 'Draw'}`);
 
     // Cleanup mappings after a retention window
     setTimeout(() => {
@@ -466,8 +568,9 @@ class MatchManager {
 
   /**
    * Handle unexpected player disconnection (NFR-04)
+   * 30-second grace period with visible countdown
    */
-  handleDisconnect(io, socketId) {
+  async handleDisconnect(io, socketId) {
     const matchId = this.socketToMatch.get(socketId);
     if (!matchId) return;
 
@@ -484,26 +587,38 @@ class MatchManager {
       (p) => p.userId !== disconnectedPlayer.userId
     );
 
+    // If both players are disconnected -> abandon match immediately (no winner, no XP)
+    if (opponent && !opponent.connected) {
+      console.log(`[Match Engine] Both players disconnected from ${matchId}. Match abandoned.`);
+      if (match.forfeitTimer) {
+        clearTimeout(match.forfeitTimer);
+        match.forfeitTimer = null;
+      }
+      return await this.endMatch(io, matchId, 'abandoned', null);
+    }
+
     console.log(
-      `[Match Engine] Player ${disconnectedPlayer.username} disconnected from ${matchId}. Starting 20s reconnect grace period.`
+      `[Match Engine] Player ${disconnectedPlayer.username} disconnected from ${matchId}. Starting 30s reconnect grace period.`
     );
 
-    // Notify opponent of disconnect and grace timer
+    // Notify opponent of disconnect and 30s grace timer
     io.to(match.room).emit('opponent_disconnected', {
       disconnectedUserId: disconnectedPlayer.userId,
       disconnectedUsername: disconnectedPlayer.username,
-      gracePeriodSeconds: 20,
+      gracePeriodSeconds: 30,
+      message: 'Opponent disconnected. Waiting up to 30s.',
     });
 
-    // Start 20-second forfeit countdown (NFR-04)
+    // Start 30-second forfeit countdown (NFR-04)
     match.forfeitTimer = setTimeout(() => {
       if (!disconnectedPlayer.connected && match.state !== 'finished') {
         console.log(
-          `[Match Engine] Grace period expired. Forfeiting match in favor of ${opponent.username}.`
+          `[Match Engine] 30s grace period expired. Forfeiting match in favor of ${opponent ? opponent.username : 'Opponent'}.`
         );
-        this.endMatch(io, matchId, 'opponent_forfeit', opponent.userId);
+        this.recordUserForfeit(disconnectedPlayer.userId);
+        this.endMatch(io, matchId, 'opponent_forfeit', opponent ? opponent.userId : null, disconnectedPlayer.userId);
       }
-    }, 20000);
+    }, 30000);
   }
 
   /**
@@ -517,7 +632,11 @@ class MatchManager {
 
     const match = this.matches.get(matchId);
     if (!match || match.state === 'finished') {
-      return { success: false, message: 'Match has already ended.' };
+      return {
+        success: false,
+        matchEnded: true,
+        message: 'You were away too long, so the match was forfeited.',
+      };
     }
 
     const player = match.players[userId];
@@ -525,24 +644,33 @@ class MatchManager {
       return { success: false, message: 'User does not belong to this match.' };
     }
 
-    // Cancel forfeit timer
+    // Cancel forfeit timer immediately
     if (match.forfeitTimer) {
       clearTimeout(match.forfeitTimer);
       match.forfeitTimer = null;
     }
 
+    // Two tabs with same account: session takeover without forfeit
+    const oldSocketId = player.socketId;
+    if (oldSocketId && oldSocketId !== socket.id) {
+      io.to(oldSocketId).emit('session_replaced', {
+        message: 'Session moved to another device or tab.',
+      });
+      this.socketToMatch.delete(oldSocketId);
+    }
+
     // Update socket mapping
-    this.socketToMatch.delete(player.socketId);
     player.socketId = socket.id;
     player.connected = true;
     this.socketToMatch.set(socket.id, matchId);
 
     socket.join(match.room);
 
-    // Notify opponent of reconnection
+    // Notify opponent of reconnection: clears banner immediately
     socket.to(match.room).emit('opponent_reconnected', {
       userId: player.userId,
       username: player.username,
+      message: 'Opponent reconnected.',
     });
 
     const currentQuestion = match.questions[match.currentQuestionIndex];

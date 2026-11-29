@@ -70,6 +70,18 @@ const initSocketServer = (httpServer) => {
           return;
         }
 
+        // 2. Repeat leaver cooldown check: 3+ forfeits in a day incurs a temporary cooldown
+        const cooldownSec = matchManager.getForfeitCooldownRemaining(userId);
+        if (cooldownSec > 0) {
+          const count = matchManager.getDailyForfeitCount(userId);
+          socket.emit('matchError', {
+            code: 'FORFEIT_COOLDOWN',
+            message: `Matchmaking paused: You have forfeited ${count} times today. Please wait ${cooldownSec}s before queueing again.`,
+            category,
+          });
+          return;
+        }
+
         // 2. Prevent queueing if already in an active match
         const activeOngoingMatch = matchManager.userToMatch.get(userId);
         if (activeOngoingMatch) {
@@ -223,6 +235,26 @@ const initSocketServer = (httpServer) => {
         console.error('[Socket] Error in tab_switch_detected:', err.message);
       }
     });
+
+    /**
+     * Event: Deliberate Leave Match by player (Immediate forfeit without waiting)
+     */
+    const handleLeaveMatch = ({ matchId } = {}, callback) => {
+      try {
+        const result = matchManager.leaveMatch(io, socket.id, matchId);
+        if (typeof callback === 'function') {
+          callback(result);
+        }
+      } catch (err) {
+        console.error('[Socket] Error in leaveMatch:', err.message);
+        if (typeof callback === 'function') {
+          callback({ success: false, error: err.message });
+        }
+      }
+    };
+
+    socket.on('leaveMatch', handleLeaveMatch);
+    socket.on('leave_match', handleLeaveMatch);
 
     /**
      * Event: Reconnect to active match (NFR-04)

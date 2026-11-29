@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -15,6 +15,23 @@ export const Navbar = ({ currentView, onNavigate }) => {
   const location = useLocation();
   const isMatchInProgress = location.pathname.startsWith('/match');
   const [pendingNavTarget, setPendingNavTarget] = useState(null);
+  const stayBtnRef = useRef(null);
+
+  useEffect(() => {
+    if (pendingNavTarget && stayBtnRef.current) {
+      stayBtnRef.current.focus();
+    }
+  }, [pendingNavTarget]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && pendingNavTarget) {
+        setPendingNavTarget(null); // Escape means Stay
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [pendingNavTarget]);
 
   const handleAttemptNavigate = (target) => {
     if (isMatchInProgress) {
@@ -31,6 +48,7 @@ export const Navbar = ({ currentView, onNavigate }) => {
   const handleConfirmForfeitLeave = () => {
     if (socket && isMatchInProgress) {
       const matchId = location.pathname.split('/match/')[1];
+      socket.emit('leaveMatch', { matchId });
       socket.emit('leave_match', { matchId });
     }
     const target = pendingNavTarget;
@@ -348,33 +366,41 @@ export const Navbar = ({ currentView, onNavigate }) => {
                 <AlertTriangle size={24} />
               </div>
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>Leave Duel?</h3>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
+                  {pendingNavTarget === logout ? 'Forfeit and Logout?' : 'Leave Match?'}
+                </h3>
                 <p style={{ fontSize: '0.825rem', color: '#94a3b8', margin: 0 }}>
                   Active match in progress
                 </p>
               </div>
             </div>
 
-            <p style={{ fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.5, marginBottom: '1.5rem' }}>
-              Leaving this page will immediately <strong>forfeit</strong> the match and award the victory to your opponent. Are you sure you want to exit?
+            <p style={{ fontSize: '0.95rem', color: '#f1f5f9', fontWeight: 600, lineHeight: 1.5, marginBottom: '0.4rem' }}>
+              {pendingNavTarget === logout
+                ? 'Logging out will forfeit your current match.'
+                : 'Leave this match? You will forfeit and your opponent wins.'}
+            </p>
+            <p style={{ fontSize: '0.85rem', color: '#94a3b8', lineHeight: 1.5, marginBottom: '1.5rem' }}>
+              Leaving now counts as a loss and your opponent wins. Are you sure?
             </p>
 
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
               <button
+                ref={stayBtnRef}
                 type="button"
                 onClick={() => setPendingNavTarget(null)}
                 className="btn btn-secondary"
-                style={{ padding: '0.55rem 1.15rem' }}
+                style={{ padding: '0.6rem 1.25rem', fontWeight: 700 }}
               >
-                Stay in Duel
+                Stay
               </button>
               <button
                 type="button"
                 onClick={handleConfirmForfeitLeave}
                 className="btn btn-danger"
-                style={{ background: '#ef4444', color: '#ffffff', border: 'none', padding: '0.55rem 1.15rem', borderRadius: 8, fontWeight: 700 }}
+                style={{ background: '#ef4444', color: '#ffffff', border: 'none', padding: '0.6rem 1.25rem', borderRadius: 8, fontWeight: 700 }}
               >
-                Forfeit & Leave
+                Leave and forfeit
               </button>
             </div>
           </div>

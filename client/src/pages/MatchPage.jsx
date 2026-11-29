@@ -182,12 +182,88 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
   const prevPlayerScoreRef = useRef(0);
   const prevOpponentScoreRef = useRef(0);
 
-  // Disconnect countdown timer
-  const [disconnectRemaining, setDisconnectRemaining] = useState(15);
+  // Leave Match Confirmation & Forfeit State
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const stayButtonRef = useRef(null);
+  const [toastNotice, setToastNotice] = useState(null);
+
+  // Disconnect countdown timer (30-second standard grace period)
+  const [disconnectRemaining, setDisconnectRemaining] = useState(30);
 
   // Pre-match 3-2-1 countdown screen
   const [preCountdown, setPreCountdown] = useState(3);
   const [isCountdownDone, setIsCountdownDone] = useState(false);
+
+  // Auto-focus "Stay" button when leave dialog opens (Stay is focused by default)
+  useEffect(() => {
+    if (showLeaveConfirm && stayButtonRef.current) {
+      stayButtonRef.current.focus();
+    }
+  }, [showLeaveConfirm]);
+
+  // ESC key listener: Escape means Stay, never forfeit
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && showLeaveConfirm) {
+        setShowLeaveConfirm(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showLeaveConfirm]);
+
+  // Intercept browser back button during active duel
+  useEffect(() => {
+    const handlePopState = (e) => {
+      e.preventDefault();
+      window.history.pushState(null, '', window.location.href);
+      setShowLeaveConfirm(true);
+    };
+
+    window.history.pushState(null, '', window.location.href);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Native tab close / refresh protection
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      if (phase !== 'finished') {
+        e.preventDefault();
+        e.returnValue = '';
+        return '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [phase]);
+
+  // Handle confirmed deliberate forfeit exit
+  const handleConfirmLeave = () => {
+    if (!socket || isLeaving) return;
+    setIsLeaving(true);
+    socket.emit('leaveMatch', { matchId: initialMatchData?.matchId }, (_ack) => {
+      // Server broadcasts match_ended immediately
+    });
+    socket.emit('leave_match', { matchId: initialMatchData?.matchId });
+
+    // Safety fallback in case network drops during departure
+    setTimeout(() => {
+      onMatchFinished({
+        matchId: initialMatchData?.matchId,
+        reason: 'opponent_forfeit',
+        winnerId: opponent?.userId,
+        isForfeit: true,
+        leaverUserId: currentUserId,
+        finalScores: { [currentUserId]: playerScore, [opponent?.userId]: opponentScore },
+        players: [
+          { userId: currentUserId, username: user?.username, score: playerScore, isWinner: false, isLeaver: true, xpAwarded: 0 },
+          { userId: opponent?.userId, username: opponent?.username, score: opponentScore, isWinner: true, isLeaver: false, xpAwarded: 10 },
+        ],
+      });
+    }, 1200);
+  };
 
   // Auto-dismiss fair-play banners after 5 seconds
   useEffect(() => {
@@ -225,11 +301,11 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
     prevOpponentScoreRef.current = opponentScore;
   }, [opponentScore]);
 
-  // Disconnect grace countdown
+  // Disconnect grace countdown (30s standard)
   useEffect(() => {
     let interval;
     if (opponentDisconnected) {
-      setDisconnectRemaining(disconnectGraceSeconds || 15);
+      setDisconnectRemaining(disconnectGraceSeconds || 30);
       interval = setInterval(() => {
         setDisconnectRemaining((prev) => {
           if (prev <= 1) {
@@ -350,6 +426,8 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
 
     const handleOpponentReconnect = () => {
       dispatch({ type: 'OPPONENT_RECONNECTED' });
+      setToastNotice('Opponent reconnected.');
+      setTimeout(() => setToastNotice(null), 4000);
     };
 
     const handleMatchSync = (syncData) => {
@@ -583,6 +661,81 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
         }
       `}</style>
 
+      {/* Top Header Row with Category & Safe Leave Match Button */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: '1rem',
+          padding: '0 0.25rem',
+        }}
+      >
+        <span
+          style={{
+            fontSize: '0.8rem',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            color: '#94a3b8',
+          }}
+        >
+          {formatCategoryName(category)} • Duel #{initialMatchData?.matchId?.slice(-6) || 'LIVE'}
+        </span>
+        <button
+          type="button"
+          onClick={() => setShowLeaveConfirm(true)}
+          style={{
+            background: 'rgba(239, 68, 68, 0.08)',
+            border: '1px solid rgba(239, 68, 68, 0.25)',
+            color: '#f87171',
+            borderRadius: 8,
+            padding: '0.35rem 0.75rem',
+            fontSize: '0.75rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = 'rgba(239, 68, 68, 0.16)';
+            e.currentTarget.style.borderColor = '#ef4444';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = 'rgba(239, 68, 68, 0.08)';
+            e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.25)';
+          }}
+        >
+          Leave match
+        </button>
+      </div>
+
+      {/* Toast Notice (e.g. Opponent reconnected) */}
+      {toastNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: 'fixed',
+            top: '4.5rem',
+            right: '1.5rem',
+            zIndex: 9999,
+            background: '#10b981',
+            color: '#ffffff',
+            padding: '0.65rem 1.25rem',
+            borderRadius: 10,
+            boxShadow: '0 10px 25px rgba(0,0,0,0.4)',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+          }}
+        >
+          <CheckCircle2 size={18} />
+          <span>{toastNotice}</span>
+        </div>
+      )}
+
       {/* Fair Play Anti-Cheat Warning Alert (Auto-dismisses in 5s) */}
       {tabWarning && (
         <div
@@ -648,23 +801,25 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
         </div>
       )}
 
-      {/* Reconnect / Disconnect Warning Banner (NFR-04) */}
+      {/* Reconnect / Disconnect Warning Banner (Calm Amber Banner) */}
       {opponentDisconnected && (
         <div
-          className="alert alert-danger"
           role="alert"
           style={{
             marginBottom: '1.25rem',
             display: 'flex',
             alignItems: 'center',
             gap: '0.75rem',
-            background: 'rgba(239, 68, 68, 0.18)',
-            border: '2px solid #ef4444',
+            padding: '0.85rem 1.25rem',
+            background: 'rgba(245, 158, 11, 0.12)',
+            border: '1px solid rgba(245, 158, 11, 0.4)',
+            borderRadius: 12,
+            color: '#fef3c7',
           }}
         >
-          <AlertCircle size={22} color="#ef4444" />
-          <div>
-            <strong>Opponent disconnected!</strong> Waiting up to <strong>{disconnectRemaining}s</strong> for them to reconnect before forfeit victory.
+          <Clock size={20} color="#fbbf24" style={{ flexShrink: 0 }} />
+          <div style={{ fontSize: '0.875rem' }}>
+            Opponent disconnected. Waiting up to 30s for them to return. (<strong>{disconnectRemaining}s</strong> remaining)
           </div>
         </div>
       )}
@@ -1225,6 +1380,133 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
       ) : (
         <div className="card" style={{ textAlign: 'center', padding: '3rem', background: '#131b2e' }}>
           <p style={{ color: 'var(--text-muted)' }}>Preparing questions for duel...</p>
+        </div>
+      )}
+
+      {/* Leave Match Confirmation Dialog */}
+      {showLeaveConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="leave-match-title"
+          onClick={() => setShowLeaveConfirm(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(6px)',
+            zIndex: 10000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#0f172a',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              borderRadius: 16,
+              maxWidth: 440,
+              width: '100%',
+              padding: '1.75rem',
+              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6)',
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: '50%',
+                background: 'rgba(239, 68, 68, 0.15)',
+                display: 'grid',
+                placeItems: 'center',
+                margin: '0 auto 1rem',
+                color: '#ef4444',
+              }}
+            >
+              <AlertTriangle size={24} />
+            </div>
+            <h3
+              id="leave-match-title"
+              style={{
+                color: '#f8fafc',
+                fontSize: '1.15rem',
+                fontWeight: 700,
+                marginBottom: '0.5rem',
+              }}
+            >
+              Leave this match? You will forfeit and your opponent wins.
+            </h3>
+            <p
+              style={{
+                color: '#94a3b8',
+                fontSize: '0.875rem',
+                lineHeight: 1.5,
+                marginBottom: '1.5rem',
+              }}
+            >
+              Leaving now counts as a loss and your opponent wins. Are you sure?
+            </p>
+            <div
+              style={{
+                display: 'flex',
+                gap: '0.75rem',
+                justifyContent: 'center',
+              }}
+            >
+              <button
+                ref={stayButtonRef}
+                type="button"
+                onClick={() => setShowLeaveConfirm(false)}
+                disabled={isLeaving}
+                style={{
+                  flex: 1,
+                  padding: '0.7rem 1.25rem',
+                  borderRadius: 10,
+                  background: 'rgba(255, 255, 255, 0.1)',
+                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  color: '#ffffff',
+                  fontSize: '0.875rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'background 0.2s',
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.18)')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)')}
+              >
+                Stay
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmLeave}
+                disabled={isLeaving}
+                style={{
+                  flex: 1,
+                  padding: '0.7rem 1.25rem',
+                  borderRadius: 10,
+                  background: '#ef4444',
+                  border: 'none',
+                  color: '#ffffff',
+                  fontSize: '0.875rem',
+                  fontWeight: 600,
+                  cursor: isLeaving ? 'not-allowed' : 'pointer',
+                  opacity: isLeaving ? 0.7 : 1,
+                  transition: 'background 0.2s',
+                }}
+                onMouseEnter={(e) => {
+                  if (!isLeaving) e.currentTarget.style.background = '#dc2626';
+                }}
+                onMouseLeave={(e) => {
+                  if (!isLeaving) e.currentTarget.style.background = '#ef4444';
+                }}
+              >
+                {isLeaving ? 'Leaving…' : 'Leave and forfeit'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </main>

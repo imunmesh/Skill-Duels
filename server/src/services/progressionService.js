@@ -176,7 +176,11 @@ const processMatchProgression = async ({
   let p1BaseXP = 0;
   let p2BaseXP = 0;
 
-  if (reason === 'opponent_forfeit' || reason === 'tab_switch_forfeit') {
+  if (reason === 'abandoned') {
+    // Both players left or server restart: no winner, no XP awarded
+    p1BaseXP = 0;
+    p2BaseXP = 0;
+  } else if (reason === 'opponent_forfeit' || reason === 'tab_switch_forfeit') {
     // Anti-exploit: Reduced XP for forfeit wins (+10 XP if >= 2 questions answered, 0 if < 2)
     // Disqualified or disconnected player receives 0 XP
     const isP1Winner = winnerId === player1.userId;
