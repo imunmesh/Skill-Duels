@@ -163,56 +163,197 @@ button {
   }
 
   /* Match 1v1 Battle HUD Mobile Layout */
+  .match-main-container {
+    padding-top: 0.5rem !important;
+    padding-bottom: 1.5rem !important;
+    overflow-x: hidden;
+  }
+
+  .match-top-bar {
+    margin-bottom: 0.65rem !important;
+  }
+
+  .match-top-category {
+    font-size: 0.725rem !important;
+    max-width: calc(100% - 95px);
+  }
+
+  .match-leave-btn {
+    padding: 0.3rem 0.6rem !important;
+    font-size: 0.7rem !important;
+  }
+
   .match-hud-grid {
     grid-template-columns: 1fr auto 1fr !important;
-    gap: 0.4rem !important;
+    gap: 0.35rem !important;
     padding: 0.75rem 0.6rem !important;
-    margin-bottom: 1.25rem !important;
+    margin-bottom: 0.85rem !important;
+    border-radius: 16px !important;
+  }
+
+  .match-player-col {
+    gap: 0.45rem !important;
   }
 
   .match-user-name {
-    font-size: 0.8rem !important;
-    max-width: 70px;
+    font-size: 0.78rem !important;
+    max-width: 65px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .match-player-badge {
+    font-size: 0.55rem !important;
+    padding: 0.1rem 0.3rem !important;
+  }
+
   .match-user-score {
-    font-size: 1.1rem !important;
+    font-size: 1.15rem !important;
+  }
+
+  .match-pts-label {
+    font-size: 0.65rem !important;
+  }
+
+  .match-opponent-status {
+    font-size: 0.7rem !important;
   }
 
   .match-avatar-circle {
-    width: 34px !important;
-    height: 34px !important;
-    min-width: 34px !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
     font-size: 0.85rem !important;
   }
 
   .match-timer-box {
-    width: 48px !important;
-    height: 48px !important;
+    width: 58px !important;
+    height: 58px !important;
   }
 
   .match-timer-number {
-    font-size: 1.15rem !important;
+    font-size: 1.35rem !important;
+  }
+
+  .match-timer-label {
+    display: none !important;
+  }
+
+  .match-scorebar-wrapper {
+    margin-top: 0.35rem !important;
+    padding-top: 0.5rem !important;
+  }
+
+  .match-question-card {
+    padding: 1.1rem 0.95rem 1.4rem !important;
+    border-radius: 16px !important;
   }
 
   .match-prompt-heading {
-    font-size: 1.1rem !important;
-    line-height: 1.35 !important;
-    margin-bottom: 1.25rem !important;
+    font-size: 1.05rem !important;
+    line-height: 1.4 !important;
+    margin-bottom: 1rem !important;
+    word-break: break-word;
   }
 
   .match-options-container {
     grid-template-columns: 1fr !important;
-    gap: 0.75rem !important;
+    gap: 0.65rem !important;
+    margin-bottom: 0.75rem !important;
   }
 
   .match-option-button {
-    min-height: 48px !important;
-    padding: 0.85rem !important;
-    font-size: 0.9rem !important;
+    min-height: 52px !important;
+    padding: 0.75rem 0.85rem !important;
+    font-size: 0.875rem !important;
+    border-radius: 12px !important;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .match-option-button:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .match-hotkey-badge {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 0.75rem !important;
+  }
+
+  .match-keyboard-hint {
+    display: none !important;
+  }
+
+  /* Pre-Match Countdown Screen Mobile */
+  .match-countdown-container {
+    padding-top: 2rem !important;
+    padding-bottom: 2rem !important;
+  }
+
+  .match-countdown-card {
+    padding: 2rem 1.25rem !important;
+    border-radius: 16px !important;
+  }
+
+  .match-countdown-title {
+    font-size: 1.25rem !important;
+  }
+
+  .match-countdown-badge {
+    width: 90px !important;
+    height: 90px !important;
+    margin: 0 auto 1.5rem !important;
+  }
+
+  .match-countdown-number {
+    font-size: 2.25rem !important;
+  }
+
+  .match-countdown-players {
+    gap: 1rem !important;
+  }
+
+  /* Leave Modal & Disconnect Banner Mobile */
+  .match-leave-dialog {
+    padding: 1.35rem 1.15rem !important;
+    border-radius: 14px !important;
+    width: 92% !important;
+  }
+
+  .match-disconnect-banner {
+    padding: 0.65rem 0.85rem !important;
+    font-size: 0.8rem !important;
+    margin-bottom: 0.85rem !important;
+  }
+
+  .match-toast-notice {
+    left: 1rem !important;
+    right: 1rem !important;
+    top: 3.8rem !important;
+    justify-content: center !important;
+  }
+
+  @media (max-width: 420px) {
+    .match-user-name {
+      max-width: 50px !important;
+    }
+    .match-timer-box {
+      width: 50px !important;
+      height: 50px !important;
+    }
+    .match-timer-number {
+      font-size: 1.15rem !important;
+    }
+    .match-avatar-circle {
+      width: 32px !important;
+      height: 32px !important;
+      min-width: 32px !important;
+    }
+    .match-top-category {
+      max-width: calc(100% - 85px) !important;
+    }
   }
 
   /* Lobby Mobile Layout */

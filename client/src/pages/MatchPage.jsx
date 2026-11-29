@@ -529,7 +529,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
   // Pre-Match 3-2-1 Countdown Screen (AC-01)
   if (!isCountdownDone && (!currentQuestion || phase === 'waiting')) {
     return (
-      <main className="container" style={{ maxWidth: 700, paddingTop: '4rem', paddingBottom: '3rem' }}>
+      <main className="container match-countdown-container" style={{ maxWidth: 700, paddingTop: '4rem', paddingBottom: '3rem' }}>
         <style>{`
           @keyframes countdownPop {
             0% { transform: scale(0.6); opacity: 0; }
@@ -538,7 +538,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
           }
         `}</style>
         <div
-          className="card"
+          className="card match-countdown-card"
           style={{
             textAlign: 'center',
             padding: '3.5rem 2rem',
@@ -554,7 +554,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
             </span>
           </div>
 
-          <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.5rem' }}>
+          <h2 className="match-countdown-title" style={{ fontSize: '1.6rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.5rem' }}>
             Category: <span style={{ color: '#818cf8' }}>{displayCategory}</span>
           </h2>
           <p style={{ color: '#94a3b8', fontSize: '0.95rem', marginBottom: '2.5rem' }}>
@@ -564,6 +564,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
           {/* Big Pulsing 3-2-1 Badge */}
           <div
             key={preCountdown}
+            className="match-countdown-badge"
             style={{
               width: 120,
               height: 120,
@@ -578,6 +579,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
             }}
           >
             <span
+              className="match-countdown-number"
               style={{
                 fontSize: preCountdown === 0 ? '1.75rem' : '3.5rem',
                 fontWeight: 900,
@@ -591,7 +593,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
           </div>
 
           {/* Player vs Opponent Chips */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2rem' }}>
+          <div className="match-countdown-players" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <div
                 style={{
@@ -644,7 +646,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
   }
 
   return (
-    <main className="container" style={{ maxWidth: 920, paddingTop: '1.25rem', paddingBottom: '2.5rem' }}>
+    <main className="container match-main-container" style={{ maxWidth: 920, paddingTop: '1.25rem', paddingBottom: '2.5rem' }}>
       <style>{`
         @keyframes timerPulse {
           0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.4)); }
@@ -663,21 +665,27 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
 
       {/* Top Header Row with Category & Safe Leave Match Button */}
       <div
+        className="match-top-bar"
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           marginBottom: '1rem',
           padding: '0 0.25rem',
+          gap: '0.5rem',
         }}
       >
         <span
+          className="match-top-category"
           style={{
             fontSize: '0.8rem',
             fontWeight: 700,
             textTransform: 'uppercase',
             letterSpacing: '0.08em',
             color: '#94a3b8',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
           }}
         >
           {displayCategory} • Duel #{initialMatchData?.matchId?.slice(-6) || 'LIVE'}
@@ -685,6 +693,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
         <button
           type="button"
           onClick={() => setShowLeaveConfirm(true)}
+          className="match-leave-btn"
           style={{
             background: 'rgba(239, 68, 68, 0.08)',
             border: '1px solid rgba(239, 68, 68, 0.25)',
@@ -694,6 +703,8 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
             fontSize: '0.75rem',
             fontWeight: 600,
             cursor: 'pointer',
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
             transition: 'all 0.2s ease',
           }}
           onMouseEnter={(e) => {
@@ -714,6 +725,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
         <div
           role="status"
           aria-live="polite"
+          className="match-toast-notice"
           style={{
             position: 'fixed',
             top: '4.5rem',
@@ -805,6 +817,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
       {opponentDisconnected && (
         <div
           role="alert"
+          className="match-disconnect-banner"
           style={{
             marginBottom: '1.25rem',
             display: 'flex',
@@ -841,11 +854,12 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
         }}
       >
         {/* Player 1 (You) - Left Side, Indigo Theme */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div className="match-player-col" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           {user?.avatarUrl ? (
             <img
               src={getAvatarUrl(user.avatarUrl)}
               alt="Avatar"
+              className="match-avatar-circle"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
               }}
@@ -881,7 +895,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
           )}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.15rem' }}>
-              <span className="badge" style={{ background: '#6366f1', color: '#ffffff', fontSize: '0.65rem', padding: '0.15rem 0.45rem', fontWeight: 800 }}>
+              <span className="badge match-player-badge" style={{ background: '#6366f1', color: '#ffffff', fontSize: '0.65rem', padding: '0.15rem 0.45rem', fontWeight: 800 }}>
                 YOU
               </span>
               <span className="match-user-name" style={{ fontWeight: 700, fontSize: '0.95rem', color: '#ffffff' }}>
@@ -908,7 +922,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
             {/* Score & Pop */}
             <div style={{ position: 'relative', display: 'flex', alignItems: 'baseline', gap: '0.35rem' }}>
               <div className="match-user-score" style={{ fontSize: '1.5rem', fontWeight: 800, color: '#818cf8', fontFamily: 'JetBrains Mono, monospace' }}>
-                {playerScore} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PTS</span>
+                {playerScore} <span className="match-pts-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PTS</span>
               </div>
               {playerPop && (
                 <span
@@ -946,7 +960,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
               animation: remainingSeconds <= 5 && phase === 'active' ? 'timerPulse 0.6s infinite ease-in-out' : 'none',
             }}
           >
-            <svg width="96" height="96" viewBox="0 0 96 96" style={{ transform: 'rotate(-90deg)' }}>
+            <svg width="96" height="96" viewBox="0 0 96 96" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
               {/* Background ring */}
               <circle cx="48" cy="48" r={timerRadius} fill="#0c131d" stroke="#1e293b" strokeWidth="6" />
               {/* Animated Progress ring */}
@@ -974,6 +988,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
               }}
             >
               <span
+                className="match-timer-number"
                 style={{
                   fontFamily: 'JetBrains Mono, monospace',
                   fontSize: '1.85rem',
@@ -984,7 +999,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
               >
                 {Math.max(0, remainingSeconds)}
               </span>
-              <span style={{ fontSize: '0.625rem', color: '#64748b', fontWeight: 600, marginTop: '2px', textTransform: 'uppercase' }}>
+              <span className="match-timer-label" style={{ fontSize: '0.625rem', color: '#64748b', fontWeight: 600, marginTop: '2px', textTransform: 'uppercase' }}>
                 {timeLimitTotal}s Total
               </span>
             </div>
@@ -992,7 +1007,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
         </div>
 
         {/* Player 2 (Opponent) - Right Side, Amber Theme */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem' }}>
+        <div className="match-player-col match-player-col-right" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <div style={{ textAlign: 'right' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.4rem', marginBottom: '0.15rem' }}>
               {/* Strike dots for Opponent */}
@@ -1015,7 +1030,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
                 {opponent.username}
               </span>
               <span
-                className="badge"
+                className="badge match-player-badge"
                 style={{
                   background: 'rgba(245, 158, 11, 0.2)',
                   color: '#f59e0b',
@@ -1030,7 +1045,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
             </div>
 
             {/* Live Opponent Status Indicator (Thinking / Answered) */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem', marginBottom: '0.2rem' }}>
+            <div className="match-opponent-status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem', marginBottom: '0.2rem' }}>
               {opponentAnswered ? (
                 <span style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                   <CheckCircle2 size={13} />
@@ -1066,7 +1081,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
                 </span>
               )}
               <div className="match-user-score" style={{ fontSize: '1.5rem', fontWeight: 800, color: '#f59e0b', fontFamily: 'JetBrains Mono, monospace' }}>
-                {opponentScore} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PTS</span>
+                {opponentScore} <span className="match-pts-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PTS</span>
               </div>
             </div>
           </div>
@@ -1093,7 +1108,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
         </div>
 
         {/* Live Head-to-Head Score Bar with Center Notch */}
-        <div style={{ gridColumn: '1 / -1', marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+        <div className="match-scorebar-wrapper" style={{ gridColumn: '1 / -1', marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.45rem' }}>
             <span style={{ fontWeight: 600 }}>You vs {opponent.username}</span>
             <span
@@ -1157,7 +1172,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
       {/* Question Card & Accessible Options (AC-01, NFR-05, NFR-07) */}
       {currentQuestion ? (
         <section
-          className="card"
+          className="card match-question-card"
           style={{
             padding: '1.75rem 2rem 2.25rem',
             background: '#131b2e',
@@ -1207,7 +1222,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
               </div>
             </div>
 
-            <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
+            <span className="hide-on-mobile" style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
               Category: <strong style={{ color: '#ffffff' }}>{displayCategory}</strong>
             </span>
           </div>
@@ -1288,6 +1303,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
                 >
                   {/* Hotkey Badge (1-4) */}
                   <span
+                    className="match-hotkey-badge"
                     style={{
                       width: 28,
                       height: 28,
@@ -1367,6 +1383,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
 
           {/* Accessibility Keyboard Hint */}
           <div
+            className="match-keyboard-hint"
             style={{
               marginTop: '1.5rem',
               textAlign: 'center',
@@ -1404,6 +1421,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
+            className="match-leave-dialog"
             style={{
               background: '#0f172a',
               border: '1px solid rgba(255, 255, 255, 0.1)',
