@@ -97,6 +97,12 @@ const UserSchema = new mongoose.Schema(
       min: [0, 'Weekly XP cannot be negative'],
       index: -1, // Descending index for weekly leaderboard queries (NFR-02)
     },
+    weekKey: {
+      type: String,
+      default: null,
+      trim: true,
+      index: true,
+    },
     rank: {
       type: String,
       default: 'Bronze',
@@ -129,6 +135,7 @@ const UserSchema = new mongoose.Schema(
 // Compound index for role-filtered leaderboard queries (NFR-02)
 UserSchema.index({ role: 1, xp: -1 });
 UserSchema.index({ role: 1, weeklyXP: -1 });
+UserSchema.index({ role: 1, weekKey: 1, weeklyXP: -1 });
 UserSchema.index({ 'streak.current': -1 });
 
 /**

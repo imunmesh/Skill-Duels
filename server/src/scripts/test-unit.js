@@ -120,6 +120,28 @@ runTest('Match Manager module loads and instantiates clean Map states', () => {
 });
 
 // ----------------------------------------------------
+// 5. Weekly Reset Helper Tests (FR-07)
+// ----------------------------------------------------
+console.log('5. Weekly Reset Key (getWeekKey):');
+
+runTest('getWeekKey returns Monday YYYY-MM-DD in Asia/Kolkata', () => {
+  const { getWeekKey, STREAK_TZ } = require('../services/streak');
+  // Sunday 11:59 PM IST (2026-11-29 18:29:00Z)
+  const sunNight = new Date('2026-11-29T18:29:00Z');
+  // Monday 12:01 AM IST (2026-11-29 18:31:00Z)
+  const monMorning = new Date('2026-11-29T18:31:00Z');
+
+  assert.strictEqual(getWeekKey(sunNight, STREAK_TZ), '2026-11-23');
+  assert.strictEqual(getWeekKey(monMorning, STREAK_TZ), '2026-11-30');
+});
+
+runTest('getWeekKey handles year boundaries correctly', () => {
+  const { getWeekKey, STREAK_TZ } = require('../services/streak');
+  const jan1 = new Date('2027-01-01T12:00:00+05:30'); // Friday
+  assert.strictEqual(getWeekKey(jan1, STREAK_TZ), '2026-12-28');
+});
+
+// ----------------------------------------------------
 // Summary Output
 // ----------------------------------------------------
 console.log('\n----------------------------------------------------');

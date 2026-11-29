@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Match = require('../models/Match');
-const { onMatchCompleted, getDisplayStreak } = require('./streak');
+const { onMatchCompleted, getDisplayStreak, getWeekKey, STREAK_TZ } = require('./streak');
 
 // Rank Thresholds (FR-02, AC-04)
 const RANK_TIERS = [
@@ -256,7 +256,7 @@ const processMatchProgression = async ({
       // 1. Process daily streak and capped bonus XP (FR-10, computed on calendar days in STREAK_TZ)
       const streakResult = await onMatchCompleted(
         item.p.userId,
-        { matchId, endReason: reason === 'normal' ? 'completed' : reason, reason },
+        { matchId, endReason: reason === 'normal' ? 'completed' : reason, reason, skipXpIncrement: true },
         now
       );
       const streakBonus = streakResult.bonusXP || 0;
@@ -266,8 +266,32 @@ const processMatchProgression = async ({
 
       const oldRank = calculateRank(user.xp || 0);
       const totalXpGain = item.baseXP + streakBonus;
-      const newTotalXP = (user.xp || 0) + totalXpGain;
-      const newWeeklyXP = (user.weeklyXP || 0) + totalXpGain;
+      const currentWeekKey = getWeekKey(now, STREAK_TZ);
+
+      // Perform atomic update for weeklyXP, weekKey, and total xp (FR-07)
+      // Guarded aggregation pipeline update resets weeklyXP to totalXpGain if weekKey changed
+      const updatedUser = await User.findOneAndUpdate(
+        { _id: user._id },
+        [
+          {
+            $set: {
+              weeklyXP: {
+                $cond: {
+                  if: { $eq: ['$weekKey', currentWeekKey] },
+                  then: { $add: [{ $ifNull: ['$weeklyXP', 0] }, totalXpGain] },
+                  else: totalXpGain,
+                },
+              },
+              weekKey: currentWeekKey,
+              xp: { $add: [{ $ifNull: ['$xp', 0] }, totalXpGain] },
+            },
+          },
+        ],
+        { new: true }
+      );
+
+      const newTotalXP = updatedUser.xp;
+      const newWeeklyXP = updatedUser.weeklyXP;
       const newRank = calculateRank(newTotalXP);
       const oldTierIdx = RANK_TIERS.findIndex((t) => t.name === oldRank);
       const newTierIdx = RANK_TIERS.findIndex((t) => t.name === newRank);
@@ -317,30 +341,33 @@ const processMatchProgression = async ({
         checkAndAwardBadge('fair_play');
       }
 
-      // 3. Update User Document
-      user.xp = newTotalXP;
-      user.weeklyXP = newWeeklyXP;
-      user.rank = newRank;
+      // 3. Update User stats, streak, badges, rank
+      const statUpdate = {
+        'stats.matchesPlayed': 1,
+      };
+      if (item.isWin) statUpdate['stats.matchesWon'] = 1;
+      else if (isDraw) statUpdate['stats.matchesDrawn'] = 1;
+      else statUpdate['stats.matchesLost'] = 1;
 
-      user.stats = user.stats || {};
-      user.stats.matchesPlayed = (user.stats.matchesPlayed || 0) + 1;
-      if (item.isWin) user.stats.matchesWon = (user.stats.matchesWon || 0) + 1;
-      else if (isDraw) user.stats.matchesDrawn = (user.stats.matchesDrawn || 0) + 1;
-      else user.stats.matchesLost = (user.stats.matchesLost || 0) + 1;
+      const setFields = {
+        rank: newRank,
+        'streak.current': currentStreak,
+        'streak.longest': longestStreak,
+        'streak.highest': longestStreak,
+        'streak.lastPlayedDay': streakResult.streak?.lastPlayedDay || user.streak?.lastPlayedDay || null,
+        'streak.lastMatchDate': now,
+      };
 
-      user.streak = {
-        current: currentStreak,
-        longest: longestStreak,
-        highest: longestStreak,
-        lastPlayedDay: streakResult.streak?.lastPlayedDay || user.streak?.lastPlayedDay || null,
-        lastMatchDate: now,
+      const updateOp = {
+        $set: setFields,
+        $inc: statUpdate,
       };
 
       if (newlyEarnedBadges.length > 0) {
-        user.badges.push(...newlyEarnedBadges);
+        updateOp.$push = { badges: { $each: newlyEarnedBadges } };
       }
 
-      await user.save();
+      await User.updateOne({ _id: user._id }, updateOp);
 
       results[item.p.userId] = {
         xpAwarded: item.baseXP,
@@ -348,6 +375,7 @@ const processMatchProgression = async ({
         streakExtended,
         totalXpGain,
         newTotalXP,
+        newWeeklyXP,
         oldRank,
         rank: newRank,
         isRankUp,

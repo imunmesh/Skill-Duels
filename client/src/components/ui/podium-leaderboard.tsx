@@ -41,26 +41,46 @@ export interface PodiumLeaderboardProps {
 
 export const getResetCountdown = (): { countdown: string; localTime: string } => {
   const now = new Date();
-  const nextReset = new Date(now);
-  const day = nextReset.getUTCDay(); // 0 is Sunday, 1 is Monday
-  const daysUntilMonday = ((1 - day + 7) % 7) || 7;
-  nextReset.setUTCDate(nextReset.getUTCDate() + daysUntilMonday);
-  nextReset.setUTCHours(0, 0, 0, 0);
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+  });
+  const parts = formatter.formatToParts(now);
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let weekdayStr = "Mon";
+  for (const p of parts) {
+    if (p.type === "year") year = Number(p.value);
+    if (p.type === "month") month = Number(p.value);
+    if (p.type === "day") day = Number(p.value);
+    if (p.type === "weekday") weekdayStr = p.value;
+  }
+  const daysUntilNextMonday =
+    {
+      Mon: 7,
+      Tue: 6,
+      Wed: 5,
+      Thu: 4,
+      Fri: 3,
+      Sat: 2,
+      Sun: 1,
+    }[weekdayStr] ?? 7;
 
-  const diffMs = Math.max(0, nextReset.getTime() - now.getTime());
+  // Next Monday 00:00 IST is target day 00:00 UTC minus 5 hours 30 mins
+  const targetDate = new Date(Date.UTC(year, month - 1, day + daysUntilNextMonday, 0, 0, 0));
+  targetDate.setUTCMinutes(targetDate.getUTCMinutes() - 330);
+
+  const diffMs = Math.max(0, targetDate.getTime() - now.getTime());
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
   const diffHours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
 
-  const localTime = nextReset.toLocaleString(undefined, {
-    weekday: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  });
-
   return {
     countdown: `Resets in ${diffDays}d ${diffHours}h`,
-    localTime,
+    localTime: "Resets Monday 12:00 AM IST",
   };
 };
 
@@ -73,14 +93,39 @@ export const formatScoreK = (num: number = 0): string => {
 
 export const getWeekDateRange = (): string => {
   const now = new Date();
-  const dayOfWeek = now.getDay();
-  const start = new Date(now);
-  start.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+  });
+  const parts = formatter.formatToParts(now);
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let weekdayStr = "Mon";
+  for (const p of parts) {
+    if (p.type === "year") year = Number(p.value);
+    if (p.type === "month") month = Number(p.value);
+    if (p.type === "day") day = Number(p.value);
+    if (p.type === "weekday") weekdayStr = p.value;
+  }
+  const daysFromMonday =
+    {
+      Mon: 0,
+      Tue: 1,
+      Wed: 2,
+      Thu: 3,
+      Fri: 4,
+      Sat: 5,
+      Sun: 6,
+    }[weekdayStr] ?? 0;
 
-  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" };
-  return `${start.toLocaleDateString("en-US", opts)} - ${end.toLocaleDateString("en-US", opts)}`;
+  const monday = new Date(Date.UTC(year, month - 1, day - daysFromMonday));
+  const sunday = new Date(Date.UTC(year, month - 1, day - daysFromMonday + 6));
+  const opts: Intl.DateTimeFormatOptions = { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" };
+  return `${monday.toLocaleDateString("en-US", opts)} - ${sunday.toLocaleDateString("en-US", opts)} (IST)`;
 };
 
 export default function PodiumLeaderboard({

@@ -36,6 +36,51 @@ const dayKey = (date = new Date(), tz = STREAK_TZ) => {
 };
 
 /**
+ * Return YYYY-MM-DD date key of the Monday of that week in specified timezone (FR-07)
+ * Uses Intl.DateTimeFormat("en-CA") calendar parts without raw 24-hour millisecond maths.
+ *
+ * @param {Date|number|string} [date=new Date()]
+ * @param {string} [tz=STREAK_TZ]
+ * @returns {string} Monday date string e.g. "2026-11-23"
+ */
+const getWeekKey = (date = new Date(), tz = STREAK_TZ) => {
+  const d = date instanceof Date ? date : new Date(date);
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+  });
+  const parts = formatter.formatToParts(d);
+  let year;
+  let month;
+  let day;
+  let weekdayStr;
+  for (const part of parts) {
+    if (part.type === 'year') year = Number(part.value);
+    if (part.type === 'month') month = Number(part.value);
+    if (part.type === 'day') day = Number(part.value);
+    if (part.type === 'weekday') weekdayStr = part.value;
+  }
+  const daysFromMonday = {
+    Mon: 0,
+    Tue: 1,
+    Wed: 2,
+    Thu: 3,
+    Fri: 4,
+    Sat: 5,
+    Sun: 6,
+  }[weekdayStr] ?? 0;
+  const calDate = new Date(Date.UTC(year, month - 1, day));
+  calDate.setUTCDate(calDate.getUTCDate() - daysFromMonday);
+  const mondayY = calDate.getUTCFullYear();
+  const mondayM = String(calDate.getUTCMonth() + 1).padStart(2, '0');
+  const mondayD = String(calDate.getUTCDate()).padStart(2, '0');
+  return `${mondayY}-${mondayM}-${mondayD}`;
+};
+
+/**
  * Parse YYYY-MM-DD string into UTC timestamp representation
  *
  * @param {string} dayStr
@@ -268,12 +313,25 @@ const onMatchCompleted = async (userId, match, now = new Date()) => {
   let bonusXP = 0;
   if (extended) {
     bonusXP = Math.min(next.current * 10, 50);
-    if (bonusXP > 0) {
+    if (bonusXP > 0 && !match?.skipXpIncrement) {
+      const currentWeek = getWeekKey(now, STREAK_TZ);
       await User.updateOne(
         { _id: user._id },
-        {
-          $inc: { xp: bonusXP, weeklyXP: bonusXP },
-        }
+        [
+          {
+            $set: {
+              weeklyXP: {
+                $cond: {
+                  if: { $eq: ['$weekKey', currentWeek] },
+                  then: { $add: [{ $ifNull: ['$weeklyXP', 0] }, bonusXP] },
+                  else: bonusXP,
+                },
+              },
+              weekKey: currentWeek,
+              xp: { $add: [{ $ifNull: ['$xp', 0] }, bonusXP] },
+            },
+          },
+        ]
       );
     }
   }
@@ -309,6 +367,7 @@ module.exports = {
   STREAK_TZ,
   dayKey,
   dayDiff,
+  getWeekKey,
   getHoursUntilMidnight,
   applyMatchToStreak,
   getDisplayStreak,

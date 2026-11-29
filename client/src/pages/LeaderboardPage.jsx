@@ -296,7 +296,7 @@ export const LeaderboardPage = ({ onBackToArena }) => {
               &bull; Leaderboard Rules:
             </div>
             <div>&bull; Victory awards <strong>+50 XP</strong></div>
-            <div>&bull; Weekly rankings reset every Monday at midnight UTC</div>
+            <div>&bull; Weekly rankings reset every Monday 12:00 AM IST</div>
             <div>&bull; Consecutive battle days grant streak multiplier bonuses</div>
           </div>
         </div>

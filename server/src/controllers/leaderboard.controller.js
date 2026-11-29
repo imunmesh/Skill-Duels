@@ -1,7 +1,7 @@
 const User = require('../models/User');
 const Match = require('../models/Match');
 const { RANK_TIERS, AVAILABLE_BADGES, getActiveStreak, calculateRank } = require('../services/progressionService');
-const { getDisplayStreak } = require('../services/streak');
+const { getDisplayStreak, getWeekKey, STREAK_TZ } = require('../services/streak');
 
 const VALID_TIERS = new Set(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Ace', 'Conqueror']);
 const resolvePlayerTier = (player) => {
@@ -81,12 +81,13 @@ const getWeeklyLeaderboard = async (req, res, next) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const skip = (page - 1) * limit;
 
-    const filter = { role: 'player' };
+    const currentWeekKey = getWeekKey(new Date(), STREAK_TZ);
+    const filter = { role: 'player', weekKey: currentWeekKey, weeklyXP: { $gt: 0 } };
 
     // Sort by weeklyXP descending (indexed)
     const totalPlayers = await User.countDocuments(filter);
     const players = await User.find(filter)
-      .select('username displayName avatarUrl weeklyXP xp rank badges stats streak')
+      .select('username displayName avatarUrl weeklyXP xp rank badges stats streak weekKey')
       .sort({ weeklyXP: -1, xp: -1 })
       .skip(skip)
       .limit(limit)
@@ -287,6 +288,9 @@ const getUserProgression = async (req, res, next) => {
       }
     }
 
+    const currentWeekKey = getWeekKey(new Date(), STREAK_TZ);
+    const effectiveWeeklyXP = user.weekKey === currentWeekKey ? user.weeklyXP || 0 : 0;
+
     return res.status(200).json({
       success: true,
       profile: {
@@ -295,7 +299,7 @@ const getUserProgression = async (req, res, next) => {
         email: user.email,
         role: user.role,
         xp: user.xp,
-        weeklyXP: user.weeklyXP,
+        weeklyXP: effectiveWeeklyXP,
         rank: calculateRank(user.xp || 0),
         globalPosition: globalRankPosition,
         currentTier,
@@ -404,10 +408,16 @@ const getPublicLeaderboard = async (req, res, next) => {
     const type = req.query.type === 'weekly' ? 'weekly' : 'global';
     const limit = Math.min(10, Math.max(1, parseInt(req.query.limit, 10) || 10));
 
+    const currentWeekKey = getWeekKey(new Date(), STREAK_TZ);
+    const filter =
+      type === 'weekly'
+        ? { role: 'player', weekKey: currentWeekKey, weeklyXP: { $gt: 0 } }
+        : { role: 'player' };
+
     const sortField = type === 'weekly' ? { weeklyXP: -1, xp: -1 } : { xp: -1, createdAt: 1 };
 
-    const players = await User.find({ role: 'player' })
-      .select('username displayName avatarUrl rank xp weeklyXP stats')
+    const players = await User.find(filter)
+      .select('username displayName avatarUrl rank xp weeklyXP stats weekKey')
       .sort(sortField)
       .limit(limit)
       .lean();
