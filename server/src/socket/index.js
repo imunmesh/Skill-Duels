@@ -9,6 +9,7 @@ const {
   cancelPendingRematchesForUser,
 } = require('./rematch');
 const { isThrottled } = require('./throttler');
+const { MATCHMAKING_TIMEOUT_SECONDS } = require('../config/constants');
 
 /**
  * Configure and initialize Socket.IO server (FR-03, FR-04, FR-05)
@@ -122,6 +123,19 @@ const initSocketServer = (httpServer) => {
           (player1, player2, matchedCategory) => {
             // Pair players into room and start match (Check Point c runs inside createMatch)
             matchManager.createMatch(io, player1, player2, matchedCategory);
+          },
+          (timedOutPlayer, timedOutCategory) => {
+            const playerSocket = io.sockets.sockets.get(timedOutPlayer.socketId);
+            if (playerSocket) {
+              const timeoutPayload = {
+                code: 'QUEUE_TIMEOUT',
+                message: 'Oops! No opponent found within 20 seconds. Please try again.',
+                category: timedOutCategory,
+                timeoutSeconds: MATCHMAKING_TIMEOUT_SECONDS || 20,
+              };
+              playerSocket.emit('queue_timeout', timeoutPayload);
+              playerSocket.emit('matchmaking_timeout', timeoutPayload);
+            }
           }
         );
 

@@ -220,6 +220,7 @@ runTest('Public /api/config matches shared server constants', () => {
   assert.strictEqual(serverConfig.XP_RULES.FORFEIT_WIN_XP, 10);
   assert.strictEqual(serverConfig.STREAK_RULES.MAX_BONUS, 50);
   assert.strictEqual(serverConfig.REMATCH_RULES.MAX_PER_PAIR_PER_DAY, 5);
+  assert.strictEqual(serverConfig.MATCHMAKING_TIMEOUT_SECONDS, 20);
 });
 
 // ----------------------------------------------------
