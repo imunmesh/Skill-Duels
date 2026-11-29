@@ -699,11 +699,6 @@ export const App = () => {
                 href: "https://github.com/imunmesh/Skill-Duels",
                 label: "SkillDuels on GitHub",
               },
-              {
-                icon: "linkedin",
-                href: "https://www.linkedin.com/in/unmesh-bhangale/",
-                label: "SkillDuels on LinkedIn",
-              },
             ]}
             preset="moonlit"
             columns={[

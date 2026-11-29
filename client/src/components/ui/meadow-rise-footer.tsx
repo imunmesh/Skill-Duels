@@ -242,8 +242,7 @@ const DEFAULT_COLUMNS: MeadowColumn[] = [
 ]
 
 const DEFAULT_SOCIALS: MeadowSocial[] = [
-  { icon: "github", href: "https://github.com/imunmesh/Skill-Duels", label: "SkillDuels GitHub Repository" },
-  { icon: "linkedin", href: "https://www.linkedin.com/in/unmesh-bhangale/", label: "Unmesh Bhangale on LinkedIn" },
+  { icon: "github", href: "https://github.com/imunmesh/Skill-Duels", label: "SkillDuels on GitHub" },
 ]
 
 const DEFAULT_LEGAL: MeadowLink[] = [{ label: "Privacy Policy", href: "#privacy" }, { label: "Terms of Use", href: "#terms" }]
