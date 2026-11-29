@@ -367,6 +367,19 @@ export const ProfilePage = ({ onBackToArena }) => {
     }
   };
 
+  // Smooth scroll to #badges section if hash is present
+  useEffect(() => {
+    if (window.location.hash === '#badges') {
+      const timer = setTimeout(() => {
+        const el = document.getElementById('badges');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 250);
+      return () => clearTimeout(timer);
+    }
+  }, [loading]);
+
   const currentXP = profileData?.xp !== undefined ? profileData.xp : user?.xp || 0;
   const currentTier = normalizeTier(profileData?.rank || user?.rank, currentXP);
   const tierProgress = getNextTierProgress(currentXP);
@@ -1063,7 +1076,7 @@ export const ProfilePage = ({ onBackToArena }) => {
       </section>
 
       {/* SECTION 1: ACHIEVEMENTS & BADGES */}
-      <section style={{ marginBottom: '3rem' }}>
+      <section id="badges" style={{ marginBottom: '3rem', scrollMarginTop: '6rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
           <h2 style={{ fontSize: '1.3rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <Award size={22} color="#fcd34d" />

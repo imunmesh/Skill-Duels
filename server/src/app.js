@@ -37,6 +37,29 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Public Platform Statistics Endpoint (real counts of registered players & matches)
+app.get('/api/stats', async (req, res) => {
+  try {
+    const User = require('./models/User');
+    const Match = require('./models/Match');
+    const [totalUsers, totalMatches] = await Promise.all([
+      User.countDocuments(),
+      Match.countDocuments(),
+    ]);
+    res.status(200).json({
+      success: true,
+      totalUsers,
+      totalMatches,
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve platform statistics',
+      error: err.message,
+    });
+  }
+});
+
 // Mount Feature API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/test', testRoutes);

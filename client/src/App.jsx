@@ -13,6 +13,8 @@ import { AdminPage } from './pages/AdminPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProfileSetupPage } from './pages/ProfileSetupPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { TermsPage } from './pages/TermsPage';
 import TetrisLoading from '@/components/ui/tetris-loader';
 import { CubeLoader } from '@/components/ui/loader';
 import PromptingIsAllYouNeed from './components/ui/animated-hero-section';
@@ -29,121 +31,124 @@ const MatchRouteWrapper = ({ activeMatchData, onMatchFinished }) => {
 };
 
 // Compact one-line minimal footer for authenticated app views (Arena, Leaderboard, Profile, Admin)
-const MinimalFooter = ({ onOpenModal }) => (
-  <footer
-    style={{
-      borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-      background: 'rgba(10, 15, 22, 0.95)',
-      backdropFilter: 'blur(10px)',
-      padding: '0.85rem 1.5rem',
-      fontSize: '0.825rem',
-      color: '#94a3b8',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: '1rem',
-      position: 'relative',
-      zIndex: 10,
-    }}
-  >
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-      <span style={{ fontWeight: 600, color: '#f8fafc', letterSpacing: '-0.01em' }}>
-        SkillDuels Arena
-      </span>
-      <span style={{ color: '#475569' }}>•</span>
-      <span>© 2026</span>
-      <span style={{ color: '#475569' }}>•</span>
-      <span style={{ color: '#cbd5e1' }}>Built with MERN + Socket.IO</span>
-    </div>
+const MinimalFooter = ({ onOpenModal }) => {
+  const navigate = useNavigate();
+  return (
+    <footer
+      style={{
+        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+        background: 'rgba(10, 15, 22, 0.95)',
+        backdropFilter: 'blur(10px)',
+        padding: '0.85rem 1.5rem',
+        fontSize: '0.825rem',
+        color: '#94a3b8',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '1rem',
+        position: 'relative',
+        zIndex: 10,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <span style={{ fontWeight: 600, color: '#f8fafc', letterSpacing: '-0.01em' }}>
+          SkillDuels Arena
+        </span>
+        <span style={{ color: '#475569' }}>•</span>
+        <span>© 2026</span>
+        <span style={{ color: '#475569' }}>•</span>
+        <span style={{ color: '#cbd5e1' }}>Built with MERN + Socket.IO</span>
+      </div>
 
-    <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
-      <button
-        type="button"
-        onClick={() => onOpenModal('how-it-works')}
-        style={{
-          background: 'none',
-          border: 'none',
-          color: '#cbd5e1',
-          cursor: 'pointer',
-          fontSize: '0.825rem',
-          padding: 0,
-          transition: 'color 0.2s',
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-        onMouseLeave={(e) => (e.currentTarget.style.color = '#cbd5e1')}
-      >
-        How It Works
-      </button>
-      <button
-        type="button"
-        onClick={() => onOpenModal('badges')}
-        style={{
-          background: 'none',
-          border: 'none',
-          color: '#cbd5e1',
-          cursor: 'pointer',
-          fontSize: '0.825rem',
-          padding: 0,
-          transition: 'color 0.2s',
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-        onMouseLeave={(e) => (e.currentTarget.style.color = '#cbd5e1')}
-      >
-        Badges Guide
-      </button>
-      <a
-        href="https://github.com/imunmesh/Skill-Duels"
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{
-          color: '#cbd5e1',
-          textDecoration: 'none',
-          transition: 'color 0.2s',
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-        onMouseLeave={(e) => (e.currentTarget.style.color = '#cbd5e1')}
-        aria-label="SkillDuels GitHub Repository"
-      >
-        GitHub
-      </a>
-      <button
-        type="button"
-        onClick={() => onOpenModal('privacy')}
-        style={{
-          background: 'none',
-          border: 'none',
-          color: '#94a3b8',
-          cursor: 'pointer',
-          fontSize: '0.825rem',
-          padding: 0,
-          transition: 'color 0.2s',
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-        onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
-      >
-        Privacy Policy
-      </button>
-      <button
-        type="button"
-        onClick={() => onOpenModal('terms')}
-        style={{
-          background: 'none',
-          border: 'none',
-          color: '#94a3b8',
-          cursor: 'pointer',
-          fontSize: '0.825rem',
-          padding: 0,
-          transition: 'color 0.2s',
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-        onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
-      >
-        Terms of Use
-      </button>
-    </div>
-  </footer>
-);
+      <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => onOpenModal('how-it-works')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: '#cbd5e1',
+            cursor: 'pointer',
+            fontSize: '0.825rem',
+            padding: 0,
+            transition: 'color 0.2s',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+          onMouseLeave={(e) => (e.currentTarget.style.color = '#cbd5e1')}
+        >
+          How It Works
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenModal('badges')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: '#cbd5e1',
+            cursor: 'pointer',
+            fontSize: '0.825rem',
+            padding: 0,
+            transition: 'color 0.2s',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+          onMouseLeave={(e) => (e.currentTarget.style.color = '#cbd5e1')}
+        >
+          Badges Guide
+        </button>
+        <a
+          href="https://github.com/imunmesh/Skill-Duels"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            color: '#cbd5e1',
+            textDecoration: 'none',
+            transition: 'color 0.2s',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+          onMouseLeave={(e) => (e.currentTarget.style.color = '#cbd5e1')}
+          aria-label="SkillDuels on GitHub"
+        >
+          GitHub
+        </a>
+        <button
+          type="button"
+          onClick={() => navigate('/privacy')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: '#94a3b8',
+            cursor: 'pointer',
+            fontSize: '0.825rem',
+            padding: 0,
+            transition: 'color 0.2s',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+          onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+        >
+          Privacy Policy
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/terms')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: '#94a3b8',
+            cursor: 'pointer',
+            fontSize: '0.825rem',
+            padding: 0,
+            transition: 'color 0.2s',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+          onMouseLeave={(e) => (e.currentTarget.style.color = '#94a3b8')}
+        >
+          Terms of Use
+        </button>
+      </div>
+    </footer>
+  );
+};
 
 export const App = () => {
   const { user, isAuthenticated, loading } = useAuth();
@@ -179,6 +184,40 @@ export const App = () => {
     return sessionStorage.getItem('skillduels_show_welcome') === 'true';
   });
 
+  // Dynamic platform stats & live categories for footer
+  const [platformStats, setPlatformStats] = useState(null);
+  const [liveCategories, setLiveCategories] = useState([]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+    fetch(`${apiUrl}/stats`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (isMounted && data?.success) {
+          setPlatformStats({
+            totalUsers: data.totalUsers || 0,
+            totalMatches: data.totalMatches || 0,
+          });
+        }
+      })
+      .catch((err) => console.warn('[App] Could not fetch stats:', err.message));
+
+    fetch(`${apiUrl}/categories`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (isMounted && data?.success && Array.isArray(data.categories)) {
+          setLiveCategories(data.categories);
+        }
+      })
+      .catch((err) => console.warn('[App] Could not fetch categories:', err.message));
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const handleFinishLoginIntro = () => {
     sessionStorage.removeItem('skillduels_show_welcome');
     setShowLoginIntro(false);
@@ -187,7 +226,13 @@ export const App = () => {
     if (wasPostRegister) {
       navigate('/profile/setup');
     } else {
-      navigate(user?.role === 'admin' ? '/admin' : '/arena');
+      const returnTo = sessionStorage.getItem('skillduels_return_to');
+      sessionStorage.removeItem('skillduels_return_to');
+      if (returnTo) {
+        navigate(returnTo);
+      } else {
+        navigate(user?.role === 'admin' ? '/admin' : '/arena');
+      }
     }
   };
 
@@ -343,6 +388,33 @@ export const App = () => {
           }
         />
 
+        {/* Dedicated Route for /login */}
+        <Route
+          path="/login"
+          element={
+            isAuthenticated ? (
+              <Navigate to="/arena" replace />
+            ) : (
+              <AuthPage
+                onRegisterSuccess={() => {
+                  sessionStorage.setItem('skillduels_show_welcome', 'true');
+                  sessionStorage.setItem('skillduels_post_register', 'true');
+                  setShowLoginIntro(true);
+                }}
+                onLoginSuccess={() => {
+                  sessionStorage.setItem('skillduels_show_welcome', 'true');
+                  sessionStorage.removeItem('skillduels_post_register');
+                  setShowLoginIntro(true);
+                }}
+              />
+            )
+          }
+        />
+
+        {/* Standalone Legal / Policy Routes */}
+        <Route path="/privacy" element={<PrivacyPage onBack={() => navigate(isAuthenticated ? '/arena' : '/')} />} />
+        <Route path="/terms" element={<TermsPage onBack={() => navigate(isAuthenticated ? '/arena' : '/')} />} />
+
         {/* Post-Login Tetris Loader Route */}
         <Route
           path="/welcome"
@@ -448,17 +520,11 @@ export const App = () => {
           }
         />
 
-        {/* Player Route: Standalone Leaderboard Page */}
+        {/* Player Route: Standalone Leaderboard Page (Public read-only, authenticated with user rank) */}
         <Route
           path="/leaderboard"
           element={
-            !isAuthenticated ? (
-              <Navigate to="/" replace />
-            ) : user?.role === 'admin' ? (
-              <Navigate to="/admin" replace />
-            ) : (
-              <LeaderboardPage onBackToArena={() => navigate('/arena')} />
-            )
+            <LeaderboardPage onBackToArena={() => navigate(isAuthenticated ? '/arena' : '/')} />
           }
         />
 
@@ -587,22 +653,56 @@ export const App = () => {
             brandHref="/"
             heading={"Enter the *SkillDuels Arena*\nand dominate the leaderboards."}
             subheading="Compete in real-time 1v1 multiplayer trivia battles across frontend, backend, and cloud stacks."
-            cta={{ label: "Enter Arena", href: "/" }}
-            secondaryCta={{ label: "View Leaderboard", href: "/leaderboard" }}
+            cta={{
+              label: "Enter Arena",
+              href: "/arena",
+              onClick: () => {
+                if (!isAuthenticated) {
+                  sessionStorage.setItem('skillduels_return_to', '/arena');
+                  navigate('/login');
+                } else {
+                  navigate('/arena');
+                }
+              },
+            }}
+            secondaryCta={{
+              label: "View Leaderboard",
+              href: "/leaderboard",
+              onClick: () => {
+                navigate('/leaderboard');
+              },
+            }}
             tagline="1v1 tech trivia battles. Earn XP, climb the ranks, unlock badges."
-            statLine="128 players · 1,240 duels played"
-            statAction={{ label: "Find Opponent", href: "/" }}
+            statLine={
+              platformStats
+                ? `${platformStats.totalUsers.toLocaleString()} players · ${platformStats.totalMatches.toLocaleString()} duels played`
+                : undefined
+            }
+            statAction={{
+              label: "Find Opponent",
+              href: "/arena",
+              onClick: () => {
+                const lastCategory = localStorage.getItem('skillduels_selected_category') || 'dsa';
+                const targetUrl = `/arena?category=${lastCategory}`;
+                if (!isAuthenticated) {
+                  sessionStorage.setItem('skillduels_return_to', targetUrl);
+                  navigate('/login');
+                } else {
+                  navigate(targetUrl);
+                }
+              },
+            }}
             socialTitle="Follow Us"
             socials={[
               {
                 icon: "github",
                 href: "https://github.com/imunmesh/Skill-Duels",
-                label: "SkillDuels GitHub Repository",
+                label: "SkillDuels on GitHub",
               },
               {
                 icon: "linkedin",
                 href: "https://www.linkedin.com/in/unmesh-bhangale/",
-                label: "Unmesh Bhangale on LinkedIn",
+                label: "SkillDuels on LinkedIn",
               },
             ]}
             preset="moonlit"
@@ -610,36 +710,93 @@ export const App = () => {
               {
                 title: "Battle Arena",
                 links: [
-                  { label: "Matchmaking Lobby", href: "/arena" },
-                  { label: "Global Leaderboard", href: "/leaderboard" },
-                  { label: "Weekly Rankings", href: "/leaderboard?tab=weekly" },
-                  { label: "Player Profile & Badges", href: "/profile" },
+                  {
+                    label: "Matchmaking Lobby",
+                    href: "/arena",
+                    onClick: () => {
+                      if (!isAuthenticated) {
+                        sessionStorage.setItem('skillduels_return_to', '/arena');
+                        navigate('/login');
+                      } else {
+                        navigate('/arena');
+                      }
+                    },
+                  },
+                  {
+                    label: "Global Leaderboard",
+                    href: "/leaderboard?tab=global",
+                    onClick: () => {
+                      navigate('/leaderboard?tab=global');
+                    },
+                  },
+                  {
+                    label: "Weekly Rankings",
+                    href: "/leaderboard?tab=weekly",
+                    onClick: () => {
+                      navigate('/leaderboard?tab=weekly');
+                    },
+                  },
+                  {
+                    label: "Player Profile & Badges",
+                    href: "/profile#badges",
+                    onClick: () => {
+                      if (!isAuthenticated) {
+                        sessionStorage.setItem('skillduels_return_to', '/profile#badges');
+                        navigate('/login');
+                      } else {
+                        navigate('/profile#badges');
+                      }
+                    },
+                  },
                 ],
               },
               {
                 title: "Duel Categories",
-                links: [
-                  { label: "Data Structures & Algorithms", href: "/arena?category=dsa" },
-                  { label: "Quantitative Aptitude", href: "/arena?category=aptitude" },
-                  { label: "Logical Reasoning", href: "/arena?category=logical" },
-                  { label: "Technical & CS", href: "/arena?category=technical" },
-                  { label: "Web Development", href: "/arena?category=web-dev" },
-                ],
+                links: (liveCategories.length > 0
+                  ? liveCategories
+                  : [
+                      { name: "Data Structures & Algorithms", slug: "dsa", questionCount: 10 },
+                      { name: "Quantitative Aptitude", slug: "aptitude", questionCount: 10 },
+                      { name: "Logical Reasoning", slug: "logical", questionCount: 10 },
+                      { name: "Technical & CS", slug: "technical", questionCount: 10 },
+                      { name: "Web Development", slug: "web-dev", questionCount: 10 },
+                    ]
+                ).map((cat) => {
+                  const hasQuestions = (cat.questionCount ?? 0) >= 1;
+                  const targetUrl = `/arena?category=${cat.slug || cat._id}`;
+                  return {
+                    label: cat.name,
+                    href: hasQuestions ? targetUrl : undefined,
+                    disabled: !hasQuestions,
+                    onClick: hasQuestions
+                      ? () => {
+                          if (!isAuthenticated) {
+                            sessionStorage.setItem('skillduels_return_to', targetUrl);
+                            navigate('/login');
+                          } else {
+                            navigate(targetUrl);
+                          }
+                        }
+                      : undefined,
+                  };
+                }),
               },
               {
                 title: "Resources",
                 links: [
                   { label: "How It Works", onClick: () => setActiveModal('how-it-works'), href: "#how-it-works" },
                   { label: "Badges Guide", onClick: () => setActiveModal('badges'), href: "#badges" },
-                  ...(user?.role === 'admin' ? [{ label: "Admin Portal", href: "/admin" }] : []),
+                  ...(user?.role === 'admin'
+                    ? [{ label: "Admin Portal", href: "/admin", onClick: () => navigate('/admin') }]
+                    : []),
                   { label: "GitHub Repository", href: "https://github.com/imunmesh/Skill-Duels" },
                 ],
               },
             ]}
             copyright="© 2026 SkillDuels Arena. Built with MERN + Socket.IO"
             legal={[
-              { label: "Privacy Policy", onClick: () => setActiveModal('privacy'), href: "#privacy" },
-              { label: "Terms of Use", onClick: () => setActiveModal('terms'), href: "#terms" },
+              { label: "Privacy Policy", href: "/privacy", onClick: () => navigate('/privacy') },
+              { label: "Terms of Use", href: "/terms", onClick: () => navigate('/terms') },
             ]}
           />
         ) : (

@@ -1,19 +1,40 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { leaderboardAPI } from '../services/api';
-import { ChevronLeft, Flame, Trophy, Zap, Shield, Sparkles } from 'lucide-react';
+import { ChevronLeft, Flame, Trophy, Zap, Shield, Sparkles, LogIn } from 'lucide-react';
 import PodiumLeaderboard, { normalizeTier } from '../components/ui/podium-leaderboard';
 import { getAvatarUrl } from '../utils/avatar';
 
 export const LeaderboardPage = ({ onBackToArena }) => {
   const { user } = useAuth();
-  const [leaderboardType, setLeaderboardType] = useState('weekly'); // 'weekly' | 'global'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const tabParam = searchParams.get('tab');
+  const [leaderboardType, setLeaderboardType] = useState(
+    tabParam === 'global' ? 'global' : 'weekly'
+  );
   const [leaderboardData, setLeaderboardData] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalPlayers, setTotalPlayers] = useState(0);
   const [limit, setLimit] = useState(10);
   const [loading, setLoading] = useState(true);
+
+  // Sync tab if URL search parameter changes
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'global' || tab === 'weekly') {
+      setLeaderboardType(tab);
+    }
+  }, [searchParams]);
+
+  const handleTypeChange = (newType) => {
+    setLeaderboardType(newType);
+    setCurrentPage(1);
+    setSearchParams({ tab: newType });
+  };
 
   // Load Leaderboard
   const loadLeaderboard = useCallback(async () => {
@@ -79,10 +100,7 @@ export const LeaderboardPage = ({ onBackToArena }) => {
         <div style={{ width: '100%', maxWidth: 560, margin: '0 auto' }}>
           <PodiumLeaderboard
             type={leaderboardType}
-            onTypeChange={(t) => {
-              setLeaderboardType(t);
-              setCurrentPage(1);
-            }}
+            onTypeChange={handleTypeChange}
             players={leaderboardData}
             currentUserId={user?._id}
             loading={loading}
@@ -100,7 +118,7 @@ export const LeaderboardPage = ({ onBackToArena }) => {
 
         {/* Side Panels: "Your Rank" & "Top Streaks" */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%', maxWidth: 400, margin: '0 auto' }}>
-          {/* Card 1: Your Rank Snapshot */}
+          {/* Card 1: Your Rank Snapshot (or Sign In Prompt for Guests) */}
           <div
             className="card"
             style={{
@@ -114,64 +132,93 @@ export const LeaderboardPage = ({ onBackToArena }) => {
               <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#ffffff' }}>Your Standing</h3>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-              {user?.avatarUrl ? (
-                <img
-                  src={getAvatarUrl(user.avatarUrl)}
-                  alt="Avatar"
-                  style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', border: '2px solid #818cf8' }}
-                />
-              ) : (
+            {user ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+                  {user?.avatarUrl ? (
+                    <img
+                      src={getAvatarUrl(user.avatarUrl)}
+                      alt="Avatar"
+                      style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', border: '2px solid #818cf8' }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: '50%',
+                        background: 'var(--accent-gradient)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 800,
+                        color: '#ffffff',
+                      }}
+                    >
+                      {(user?.displayName || user?.username || 'U').charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div>
+                    <div style={{ fontWeight: 700, color: '#ffffff', fontSize: '0.95rem' }}>
+                      {user?.displayName || user?.username}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                      {normalizeTier(user?.rank, user?.xp || 0)} &bull; <strong style={{ color: '#818cf8' }}>Rank #{myEntry?.position || '—'}</strong>
+                    </div>
+                  </div>
+                </div>
+
                 <div
                   style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: '50%',
-                    background: 'var(--accent-gradient)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 800,
-                    color: '#ffffff',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, 1fr)',
+                    gap: '0.6rem',
+                    background: 'rgba(0, 0, 0, 0.25)',
+                    padding: '0.75rem',
+                    borderRadius: '10px',
                   }}
                 >
-                  {(user?.displayName || user?.username || 'U').charAt(0).toUpperCase()}
+                  <div>
+                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>TOTAL XP</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fcd34d' }}>
+                      {(user?.xp || 0).toLocaleString()}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>ACTIVE STREAK</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fdba74', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <Flame size={14} color="#f97316" />
+                      <span>{user?.streak?.current || 0} {(user?.streak?.current || 0) === 1 ? 'day' : 'days'}</span>
+                    </div>
+                  </div>
                 </div>
-              )}
+              </>
+            ) : (
               <div>
-                <div style={{ fontWeight: 700, color: '#ffffff', fontSize: '0.95rem' }}>
-                  {user?.displayName || user?.username}
-                </div>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                  {normalizeTier(user?.rank, user?.xp || 0)} &bull; <strong style={{ color: '#818cf8' }}>Rank #{myEntry?.position || '—'}</strong>
-                </div>
+                <p style={{ fontSize: '0.875rem', color: '#94a3b8', lineHeight: 1.5, marginBottom: '1.25rem' }}>
+                  Ready to test your knowledge and climb the leaderboard? Sign in to compete in live 1v1 duels, earn XP, and unlock rank tiers.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sessionStorage.setItem('skillduels_return_to', `/leaderboard?tab=${leaderboardType}`);
+                    navigate('/login');
+                  }}
+                  className="btn btn-primary"
+                  style={{
+                    width: '100%',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.5rem',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  <LogIn size={16} />
+                  <span>Sign In to Compete</span>
+                </button>
               </div>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, 1fr)',
-                gap: '0.6rem',
-                background: 'rgba(0, 0, 0, 0.25)',
-                padding: '0.75rem',
-                borderRadius: '10px',
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>TOTAL XP</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fcd34d' }}>
-                  {(user?.xp || 0).toLocaleString()}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>ACTIVE STREAK</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fdba74', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Flame size={14} color="#f97316" />
-                  <span>{user?.streak?.current || 0} {(user?.streak?.current || 0) === 1 ? 'day' : 'days'}</span>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Card 2: Top Active Streaks */}

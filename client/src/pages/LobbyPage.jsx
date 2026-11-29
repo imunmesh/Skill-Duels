@@ -202,13 +202,15 @@ export const LobbyPage = ({ onMatchFound }) => {
       setCategories(catList);
 
       // Auto-select preferred category if valid and playable, otherwise keep match or first playable
-      const match = categoryParam && catList.find((c) => c.slug === categoryParam);
+      const match = categoryParam && catList.find((c) => c.slug === categoryParam || String(c._id) === String(categoryParam));
       if (match && match.playable) {
         setSelectedCategory(match.slug);
+        localStorage.setItem('skillduels_selected_category', match.slug);
       } else if (!catList.find((c) => c.slug === selectedCategory)?.playable) {
         const firstPlayable = catList.find((c) => c.playable);
         if (firstPlayable) {
           setSelectedCategory(firstPlayable.slug);
+          localStorage.setItem('skillduels_selected_category', firstPlayable.slug);
         }
       }
     } catch (err) {
@@ -226,9 +228,10 @@ export const LobbyPage = ({ onMatchFound }) => {
   // Sync selected category if URL search query changes
   useEffect(() => {
     if (categoryParam && categories.length > 0) {
-      const match = categories.find((c) => c.slug === categoryParam);
+      const match = categories.find((c) => c.slug === categoryParam || String(c._id) === String(categoryParam));
       if (match && selectedCategory !== match.slug && match.playable) {
         setSelectedCategory(match.slug);
+        localStorage.setItem('skillduels_selected_category', match.slug);
       }
     }
   }, [categoryParam, categories, selectedCategory]);
@@ -624,7 +627,10 @@ export const LobbyPage = ({ onMatchFound }) => {
                       onKeyDown={(e) => {
                         if (e.key === ' ' || e.key === 'Enter') {
                           e.preventDefault();
-                          if (isPlayable) setSelectedCategory(cat.slug);
+                          if (isPlayable) {
+                            setSelectedCategory(cat.slug);
+                            localStorage.setItem('skillduels_selected_category', cat.slug);
+                          }
                         }
                       }}
                       style={{ outline: 'none' }}
@@ -646,6 +652,7 @@ export const LobbyPage = ({ onMatchFound }) => {
                         onClick={() => {
                           if (isPlayable) {
                             setSelectedCategory(cat.slug);
+                            localStorage.setItem('skillduels_selected_category', cat.slug);
                             setMatchError(null);
                           }
                         }}

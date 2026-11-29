@@ -134,3 +134,7 @@ export const profileAPI = {
     return data;
   },
 };
+
+export const statsAPI = {
+  getStats: () => apiRequest('/stats', { method: 'GET' }),
+};

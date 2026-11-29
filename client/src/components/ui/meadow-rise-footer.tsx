@@ -57,6 +57,7 @@ export interface MeadowLink {
   label: string
   href?: string
   onClick?: () => void
+  disabled?: boolean
 }
 
 export interface MeadowColumn {
@@ -85,9 +86,9 @@ export interface MeadowRiseFooterProps {
   /** The line under the headline. "" hides it. */
   subheading?: string
   /** The pill under the headline. null hides it. */
-  cta?: { label: string; href?: string } | null
+  cta?: { label: string; href?: string; onClick?: () => void } | null
   /** Secondary CTA next to primary pill */
-  secondaryCta?: { label: string; href?: string } | null
+  secondaryCta?: { label: string; href?: string; onClick?: () => void } | null
   /** If true, render compact footer without the hero banner (ideal for authenticated app pages) */
   compact?: boolean
   /** The line under the brand. "" hides it. */
@@ -1941,7 +1942,13 @@ export default function MeadowRiseFooter({
             ) : null}
             {cta ? (
               <div className="mrf-cta-wrap mrf-r" style={{ "--d": 1300 } as React.CSSProperties}>
-                <a className="mrf-cta" href={cta.href || "#"} onPointerMove={onCtaMove} onPointerLeave={onCtaLeave}>
+                <a
+                  className="mrf-cta"
+                  href={cta.href || "#"}
+                  onClick={cta.onClick ? (e) => { e.preventDefault(); cta.onClick?.(); } : undefined}
+                  onPointerMove={onCtaMove}
+                  onPointerLeave={onCtaLeave}
+                >
                   <span>{cta.label}</span>
                   <span className="mrf-cta-arrow">
                     <Arrow className="mrf-a1" />
@@ -1949,7 +1956,11 @@ export default function MeadowRiseFooter({
                   </span>
                 </a>
                 {secondaryCta ? (
-                  <a className="mrf-cta-secondary" href={secondaryCta.href || "#"}>
+                  <a
+                    className="mrf-cta-secondary"
+                    href={secondaryCta.href || "#"}
+                    onClick={secondaryCta.onClick ? (e) => { e.preventDefault(); secondaryCta.onClick?.(); } : undefined}
+                  >
                     <span>{secondaryCta.label}</span>
                   </a>
                 ) : null}
@@ -2059,11 +2070,13 @@ export default function MeadowRiseFooter({
                     {col.links.map((l, li) => (
                       <li key={l.label + li} className="mrf-r" style={{ "--d": 1380 + ci * 90 + li * 55 } as React.CSSProperties}>
                         <a
-                          className="mrf-link"
-                          href={l.href || "#"}
-                          onClick={l.onClick ? (e) => { e.preventDefault(); l.onClick?.(); } : undefined}
+                          className={`mrf-link ${l.disabled ? 'mrf-link-disabled' : ''}`}
+                          href={l.disabled ? undefined : (l.href || "#")}
+                          onClick={l.disabled ? (e) => e.preventDefault() : (l.onClick ? (e) => { e.preventDefault(); l.onClick?.(); } : undefined)}
+                          style={l.disabled ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
                           target={l.href?.startsWith("http") ? "_blank" : undefined}
                           rel={l.href?.startsWith("http") ? "noopener noreferrer" : undefined}
+                          aria-disabled={l.disabled ? true : undefined}
                         >
                           {l.label}
                         </a>
