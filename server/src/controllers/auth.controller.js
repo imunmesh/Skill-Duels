@@ -46,7 +46,7 @@ const register = async (req, res, next) => {
       });
     }
 
-    if (req.body.role !== undefined) {
+    if (req.body.role !== undefined && req.body.role !== 'player') {
       return res.status(400).json({
         success: false,
         message: 'Role cannot be specified during registration; all new accounts are registered as players.',

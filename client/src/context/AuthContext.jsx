@@ -53,10 +53,10 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const register = async (username, email, password, role = 'player') => {
+  const register = async (username, email, password) => {
     setError(null);
     try {
-      const response = await authAPI.register({ username, email, password, role });
+      const response = await authAPI.register({ username, email, password });
       if (response.success && response.token) {
         localStorage.setItem('skillduels_token', response.token);
         setToken(response.token);
