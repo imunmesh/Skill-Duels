@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X, Swords, Zap, Award, ShieldCheck, Flame, BookOpen, FileText, CheckCircle2, Trophy, Shield, Gem, Crown } from 'lucide-react';
+import { GAME_CONFIG } from '../constants/gameConfig';
 
 export const FooterModals = ({ activeModal, onClose }) => {
   // Close on Escape key press
@@ -154,16 +155,17 @@ export const FooterModals = ({ activeModal, onClose }) => {
                   <div>
                     <strong style={{ color: '#818cf8' }}>Match Points (In-Game Battle Score):</strong>
                     <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.25rem', color: '#cbd5e1' }}>
-                      <li><strong style={{ color: '#ffffff' }}>Base Score:</strong> +100 points per correct answer.</li>
-                      <li><strong style={{ color: '#ffffff' }}>Speed Bonus:</strong> Up to +50 bonus points for rapid responses within the first few seconds (e.g. 425–130 final score).</li>
+                      <li><strong style={{ color: '#ffffff' }}>Base Score:</strong> +{GAME_CONFIG.scoring.baseQuestionPoints} points per correct answer.</li>
+                      <li><strong style={{ color: '#ffffff' }}>Speed Bonus:</strong> Up to +{GAME_CONFIG.scoring.maxSpeedBonus} bonus points for rapid responses ({GAME_CONFIG.scoring.speedBonusMultiplier} pts per remaining second).</li>
                     </ul>
                   </div>
                   <div>
                     <strong style={{ color: '#fcd34d' }}>Profile XP (Global Rank & Tier Progression):</strong>
                     <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.25rem', color: '#cbd5e1' }}>
-                      <li><strong style={{ color: '#ffffff' }}>Match Victory:</strong> +50 XP awarded directly to the winner’s global profile.</li>
-                      <li><strong style={{ color: '#ffffff' }}>Match Completion:</strong> +15 XP for completing a duel.</li>
-                      <li><strong style={{ color: '#ffffff' }}>Daily Streak Bonus:</strong> Awarded once per calendar day (Asia/Kolkata boundary) when you extend your streak by completing a match normally. Bonus XP = min(Streak Days &times; 10, 50 XP max) (e.g. Day 2: +20 XP, Day 3: +30 XP, capped at +50 XP for 5+ days).</li>
+                      <li><strong style={{ color: '#ffffff' }}>Match Victory:</strong> +{GAME_CONFIG.xp.win} XP awarded directly to the winner’s global profile.</li>
+                      <li><strong style={{ color: '#ffffff' }}>Match Completion:</strong> +{GAME_CONFIG.xp.participation} XP for completing a duel.</li>
+                      <li><strong style={{ color: '#ffffff' }}>Daily Streak Bonus:</strong> Awarded once per calendar day ({GAME_CONFIG.streak.timezone} boundary) when you extend your streak by completing a match normally. Bonus XP = min(Streak Days &times; {GAME_CONFIG.streak.bonusPerDay}, {GAME_CONFIG.streak.maxBonus} XP max) (e.g. Day 2: +20 XP, Day 3: +30 XP, capped at +50 XP for 5+ days).</li>
+                      <li><strong style={{ color: '#ffffff' }}>Rematches & Fair Play:</strong> Up to {GAME_CONFIG.rematch.maxPerPairPerDay} rematches per pair daily ({GAME_CONFIG.rematch.ttlSeconds}s acceptance window). Opponent forfeits award +{GAME_CONFIG.xp.forfeitWin} XP (max {GAME_CONFIG.xp.maxForfeitWinsPerDay}/day if &ge; 2 questions answered), 0 XP otherwise.</li>
                     </ul>
                   </div>
                 </div>

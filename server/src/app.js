@@ -69,6 +69,23 @@ app.get('/api/stats', async (req, res) => {
   }
 });
 
+// Public Game Configuration Endpoint (Task 6)
+app.get('/api/config', (req, res) => {
+  const gameConfig = require('./config/constants');
+  res.status(200).json({
+    success: true,
+    config: {
+      questionSeconds: gameConfig.QUESTION_SECONDS,
+      questionsPerMatch: gameConfig.QUESTIONS_PER_MATCH,
+      scoring: gameConfig.SCORING,
+      xp: gameConfig.XP_RULES,
+      streak: gameConfig.STREAK_RULES,
+      rematch: gameConfig.REMATCH_RULES,
+      tiers: gameConfig.TIERS,
+    },
+  });
+});
+
 // Mount Feature API Routes
 app.use('/api/auth', authRoutes);
 if (process.env.NODE_ENV !== 'production') {

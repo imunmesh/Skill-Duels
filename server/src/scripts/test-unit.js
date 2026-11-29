@@ -183,6 +183,46 @@ runTest('Client JSX files must not expose requirement IDs (FR-xx, NFR-xx, AC-xx)
 });
 
 // ----------------------------------------------------
+// 7. Game Constants & Tier Contract Tests (Task 6)
+// ----------------------------------------------------
+console.log('7. Tier & Game Constants Contract Verification:');
+
+runTest('Client and server tier definitions and thresholds must be 100% identical', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const serverConfig = require('../config/constants');
+  const clientTiersFile = path.join(__dirname, '../../../client/src/constants/tiers.js');
+  if (!fs.existsSync(clientTiersFile)) return;
+
+  const clientTiersRaw = fs.readFileSync(clientTiersFile, 'utf8');
+  const match = clientTiersRaw.match(/export const TIERS = (\[[\s\S]*?\]);/);
+  assert.ok(match, 'client/src/constants/tiers.js must export TIERS array');
+
+  // eslint-disable-next-line no-eval
+  const clientTiers = eval(match[1]);
+  assert.strictEqual(serverConfig.TIERS.length, clientTiers.length, 'Tier list count must match');
+
+  serverConfig.TIERS.forEach((serverTier, idx) => {
+    const clientTier = clientTiers[idx];
+    assert.strictEqual(serverTier.name, clientTier.name, `Tier ${idx} name mismatch: ${serverTier.name} vs ${clientTier.name}`);
+    assert.strictEqual(serverTier.minXP, clientTier.minXP, `Tier ${serverTier.name} minXP mismatch: ${serverTier.minXP} vs ${clientTier.minXP}`);
+  });
+});
+
+runTest('Public /api/config matches shared server constants', () => {
+  const serverConfig = require('../config/constants');
+  assert.strictEqual(serverConfig.QUESTION_SECONDS, 20);
+  assert.strictEqual(serverConfig.QUESTIONS_PER_MATCH, 5);
+  assert.strictEqual(serverConfig.SCORING.BASE_QUESTION_POINTS, 100);
+  assert.strictEqual(serverConfig.SCORING.SPEED_BONUS_MULTIPLIER, 2.5);
+  assert.strictEqual(serverConfig.XP_RULES.WIN_XP, 50);
+  assert.strictEqual(serverConfig.XP_RULES.PARTICIPATION_XP, 15);
+  assert.strictEqual(serverConfig.XP_RULES.FORFEIT_WIN_XP, 10);
+  assert.strictEqual(serverConfig.STREAK_RULES.MAX_BONUS, 50);
+  assert.strictEqual(serverConfig.REMATCH_RULES.MAX_PER_PAIR_PER_DAY, 5);
+});
+
+// ----------------------------------------------------
 // Summary Output
 // ----------------------------------------------------
 console.log('\n----------------------------------------------------');

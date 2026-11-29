@@ -5,6 +5,7 @@ const {
   DEFAULT_QUESTION_TIME_LIMIT,
   ERROR_CODES,
 } = require('./questionService');
+const { SCORING } = require('../config/constants');
 const { awardMatchXP } = require('./xpService');
 const matchmaking = require('./matchmaking');
 
@@ -223,8 +224,11 @@ class MatchManager {
     // Scoring formula: Base points + speed bonus based on remaining seconds
     let pointsEarned = 0;
     if (isCorrect) {
-      const speedBonus = Math.max(0, Math.round(match.remainingSeconds * 2.5));
-      pointsEarned = (currentQuestion.points || 100) + speedBonus;
+      const speedBonus = Math.min(
+        SCORING.MAX_SPEED_BONUS,
+        Math.max(0, Math.round(match.remainingSeconds * SCORING.SPEED_BONUS_MULTIPLIER))
+      );
+      pointsEarned = (currentQuestion.points || SCORING.BASE_QUESTION_POINTS) + speedBonus;
       playerEntry.score += pointsEarned;
     }
 

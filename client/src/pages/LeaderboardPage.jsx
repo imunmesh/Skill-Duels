@@ -5,6 +5,7 @@ import { leaderboardAPI } from '../services/api';
 import { ChevronLeft, Flame, Trophy, Zap, Shield, Sparkles, LogIn } from 'lucide-react';
 import PodiumLeaderboard, { normalizeTier } from '../components/ui/podium-leaderboard';
 import { getAvatarUrl } from '../utils/avatar';
+import { GAME_CONFIG } from '../constants/gameConfig';
 
 export const LeaderboardPage = ({ onBackToArena }) => {
   const { user } = useAuth();
@@ -295,9 +296,9 @@ export const LeaderboardPage = ({ onBackToArena }) => {
             <div style={{ fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
               &bull; Leaderboard Rules:
             </div>
-            <div>&bull; Victory awards <strong>+50 XP</strong></div>
+            <div>&bull; Victory awards <strong>+{GAME_CONFIG.xp.win} XP</strong> (completion: +{GAME_CONFIG.xp.participation} XP)</div>
             <div>&bull; Weekly rankings reset every Monday 12:00 AM IST</div>
-            <div>&bull; Consecutive battle days grant streak multiplier bonuses</div>
+            <div>&bull; Consecutive battle days grant streak bonuses (up to +{GAME_CONFIG.streak.maxBonus} XP in {GAME_CONFIG.streak.timezone})</div>
           </div>
         </div>
       </div>

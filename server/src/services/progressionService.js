@@ -2,17 +2,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Match = require('../models/Match');
 const { onMatchCompleted, getDisplayStreak, getWeekKey, STREAK_TZ } = require('./streak');
-
-// Rank Thresholds (FR-02, AC-04)
-const RANK_TIERS = [
-  { name: 'Conqueror', minXP: 3500, icon: '👑', color: '#f43f5e' },
-  { name: 'Ace', minXP: 2000, icon: '⚡', color: '#a855f7' },
-  { name: 'Diamond', minXP: 1000, icon: '💎', color: '#06b6d4' },
-  { name: 'Platinum', minXP: 600, icon: '💠', color: '#10b981' },
-  { name: 'Gold', minXP: 300, icon: '🥇', color: '#f59e0b' },
-  { name: 'Silver', minXP: 100, icon: '🥈', color: '#94a3b8' },
-  { name: 'Bronze', minXP: 0, icon: '🥉', color: '#cd7f32' },
-];
+const { RANK_TIERS, XP_RULES } = require('../config/constants');
 
 /**
  * Determine rank based on total XP
@@ -193,7 +183,7 @@ const processMatchProgression = async ({
     const winnerPlayer = isP1Winner ? player1 : player2;
     const answeredCount = winnerPlayer && winnerPlayer.answers ? Object.keys(winnerPlayer.answers).length : 0;
 
-    let forfeitWinXP = answeredCount >= 2 ? 10 : 0;
+    let forfeitWinXP = answeredCount >= 2 ? XP_RULES.FORFEIT_WIN_XP : XP_RULES.FORFEIT_LOSS_XP;
 
     // Daily forfeit XP cap (max 3 forfeit wins awarded XP per day to prevent collusion)
     if (forfeitWinXP > 0 && mongoose.connection.readyState === 1 && winnerPlayer?.userId) {
@@ -205,7 +195,7 @@ const processMatchProgression = async ({
           reason: { $in: ['opponent_forfeit', 'tab_switch_forfeit'] },
           createdAt: { $gte: todayStart },
         });
-        if (todayForfeitWins >= 3) {
+        if (todayForfeitWins >= XP_RULES.MAX_FORFEIT_WINS_PER_DAY) {
           forfeitWinXP = 0;
         }
       } catch (capErr) {
@@ -221,14 +211,14 @@ const processMatchProgression = async ({
       p2BaseXP = forfeitWinXP;
     }
   } else if (isDraw) {
-    p1BaseXP = 25;
-    p2BaseXP = 25;
+    p1BaseXP = XP_RULES.DRAW_XP;
+    p2BaseXP = XP_RULES.DRAW_XP;
   } else if (winnerId === player1.userId) {
-    p1BaseXP = 50;
-    p2BaseXP = 15; // Participation bonus
+    p1BaseXP = XP_RULES.WIN_XP;
+    p2BaseXP = XP_RULES.PARTICIPATION_XP; // Participation bonus
   } else {
-    p1BaseXP = 15;
-    p2BaseXP = 50;
+    p1BaseXP = XP_RULES.PARTICIPATION_XP;
+    p2BaseXP = XP_RULES.WIN_XP;
   }
 
   const results = {
