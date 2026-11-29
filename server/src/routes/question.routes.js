@@ -7,6 +7,7 @@ const {
   updateQuestion,
   deleteQuestion,
   getRandomQuestions,
+  bulkImportQuestions,
 } = require('../controllers/question.controller');
 const { authenticateToken, requireRole } = require('../middleware/auth.middleware');
 
@@ -15,6 +16,7 @@ router.get('/random', getRandomQuestions);
 
 // Admin-only management endpoints (FR-09, NFR-03)
 router.get('/', authenticateToken, requireRole('admin'), getQuestions);
+router.post('/bulk', authenticateToken, requireRole('admin'), bulkImportQuestions);
 router.get('/:id', authenticateToken, requireRole('admin'), getQuestionById);
 router.post('/', authenticateToken, requireRole('admin'), createQuestion);
 router.put('/:id', authenticateToken, requireRole('admin'), updateQuestion);
