@@ -141,6 +141,10 @@ const initSocketServer = (httpServer) => {
 
         socket.emit('queue_joined', {
           category,
+          categoryName: checkResult.categoryName,
+          inCategory: matchmaking.getQueueSize(category),
+          totalQueued: matchmaking.getTotalQueued(),
+          timeoutSeconds: MATCHMAKING_TIMEOUT_SECONDS,
           message: `Searching for an opponent in '${checkResult.categoryName}'...`,
         });
       } catch (err) {
@@ -150,6 +154,17 @@ const initSocketServer = (httpServer) => {
 
     socket.on('findOpponent', handleFindOpponent);
     socket.on('join_queue', handleFindOpponent);
+
+    /**
+     * Event: Request current queue status for category
+     */
+    socket.on('get_queue_status', ({ category } = {}) => {
+      try {
+        socket.emit('queue_status', matchmaking.getQueueStatus(category));
+      } catch (err) {
+        console.error('[Socket] Error in get_queue_status:', err.message);
+      }
+    });
 
     /**
      * Event: Leave Matchmaking Queue

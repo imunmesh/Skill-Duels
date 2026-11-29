@@ -131,6 +131,28 @@ class MatchmakingQueue {
   getQueueSize(category = 'technical') {
     return this.queues.get(category)?.length || 0;
   }
+
+  /**
+   * Get total number of players waiting across all queues
+   */
+  getTotalQueued() {
+    let total = 0;
+    for (const queue of this.queues.values()) {
+      total += queue.length;
+    }
+    return total;
+  }
+
+  /**
+   * Get detailed queue status for category and global
+   */
+  getQueueStatus(category = 'technical') {
+    return {
+      totalQueued: this.getTotalQueued(),
+      categoryQueued: this.getQueueSize(category),
+      category,
+    };
+  }
 }
 
 module.exports = new MatchmakingQueue();

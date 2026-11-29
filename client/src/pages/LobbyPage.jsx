@@ -1,10 +1,30 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
 import { categoryAPI } from '../services/api';
-import { QUESTIONS_PER_MATCH, ERROR_CODES, MATCHMAKING_TIMEOUT_SECONDS } from '../constants/rules';
-import { Swords, Code, Brain, Compass, Globe, Layers, Sparkles, Loader2, AlertCircle, AlertTriangle, Cpu, X, Clock, RotateCcw } from 'lucide-react';
+import { QUESTIONS_PER_MATCH, DEFAULT_QUESTION_TIME_LIMIT, ERROR_CODES, MATCHMAKING_TIMEOUT_SECONDS } from '../constants/rules';
+import { normalizeTier, TIERS } from '../constants/tiers';
+import { getAvatarUrl } from '../utils/avatar';
+import {
+  Swords,
+  Code,
+  Brain,
+  Compass,
+  Globe,
+  Layers,
+  Sparkles,
+  Loader2,
+  AlertCircle,
+  AlertTriangle,
+  Cpu,
+  X,
+  Clock,
+  RotateCcw,
+  HelpCircle,
+  CheckCircle,
+  WifiOff,
+} from 'lucide-react';
 import { ServiceCard } from '@/components/ui/service-card';
 import RainingLetters, { ScrambledTitle } from '../components/ui/modern-animated-hero-section';
 
@@ -130,6 +150,21 @@ const CANONICAL_CATEGORIES = [
   },
 ];
 
+const ROTATING_TIPS = [
+  'Faster answers earn up to +50 speed bonus points.',
+  'Daily streaks award escalating XP bonuses up to +50 XP per win.',
+  'Both players receive the exact same 5 questions in identical order.',
+  'Fair play is monitored — leaving the tab logs a fair play warning.',
+  'Weekly rankings reset every Monday at 12:00 AM IST.',
+  'Win duels to advance through Bronze, Silver, Gold, Platinum, Diamond, Ace, and Conqueror.',
+];
+
+const formatTime = (totalSeconds) => {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+};
+
 export const LobbyPage = ({ onMatchFound }) => {
   const { user } = useAuth();
   const { socket, connected, connectionError } = useSocket();
@@ -138,9 +173,20 @@ export const LobbyPage = ({ onMatchFound }) => {
   const [categories, setCategories] = useState(CANONICAL_CATEGORIES);
   const [selectedCategory, setSelectedCategory] = useState(categoryParam || 'dsa');
   const [isSearching, setIsSearching] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   const [searchTime, setSearchTime] = useState(0);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [showTimeoutModal, setShowTimeoutModal] = useState(false);
+  const [queueStatus, setQueueStatus] = useState({ inCategory: 0, totalQueued: 0 });
+  const [tipIndex, setTipIndex] = useState(0);
+
+  // Match Found & 3-2-1 Countdown transition
+  const [isOpponentFound, setIsOpponentFound] = useState(false);
+  const [matchedOpponent, setMatchedOpponent] = useState(null);
+  const [pendingMatchData, setPendingMatchData] = useState(null);
+  const [countdown, setCountdown] = useState(null);
+
+  const cancelButtonRef = useRef(null);
 
   // Match Error Feedback (Toast + Inline banner)
   const [matchError, setMatchError] = useState(null);
@@ -237,13 +283,29 @@ export const LobbyPage = ({ onMatchFound }) => {
     }
   }, [categoryParam, categories, selectedCategory]);
 
-  // Matchmaking search timer with 20-second timeout limit
+  // Auto-focus cancel button when search opens (NFR-07)
+  useEffect(() => {
+    if (isSearching && !isOpponentFound && cancelButtonRef.current) {
+      cancelButtonRef.current.focus();
+    }
+  }, [isSearching, isOpponentFound]);
+
+  // Rotate helpful matchmaking tips every 5 seconds
+  useEffect(() => {
+    if (!isSearching) return;
+    const interval = setInterval(() => {
+      setTipIndex((idx) => (idx + 1) % ROTATING_TIPS.length);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [isSearching]);
+
+  // Matchmaking search timer with 60-second timeout limit
   useEffect(() => {
     let timer;
-    if (isSearching) {
+    if (isSearching && !isOpponentFound) {
       timer = setInterval(() => {
         setSearchTime((t) => {
-          if (t + 1 >= (MATCHMAKING_TIMEOUT_SECONDS || 20)) {
+          if (t + 1 >= (MATCHMAKING_TIMEOUT_SECONDS || 60)) {
             setIsSearching(false);
             if (socket) {
               socket.emit('leave_queue');
@@ -254,22 +316,62 @@ export const LobbyPage = ({ onMatchFound }) => {
           return t + 1;
         });
       }, 1000);
-    } else {
+    } else if (!isSearching) {
       setSearchTime(0);
     }
     return () => clearInterval(timer);
+  }, [isSearching, isOpponentFound, socket]);
+
+  // Clean up queue on page refresh or navigation
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (isSearching && socket) {
+        socket.emit('leave_queue');
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      if (isSearching && socket) {
+        socket.emit('leave_queue');
+      }
+    };
   }, [isSearching, socket]);
 
-  // Handle ESC key to close timeout modal (NFR-07)
+  // Handle ESC key to cancel matchmaking or close timeout modal (NFR-07)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && showTimeoutModal) {
-        setShowTimeoutModal(false);
+      if (e.key === 'Escape') {
+        if (showTimeoutModal) {
+          setShowTimeoutModal(false);
+        } else if (isSearching && !isOpponentFound) {
+          handleCancelSearch();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showTimeoutModal]);
+  }, [showTimeoutModal, isSearching, isOpponentFound]);
+
+  // 3-2-1 countdown after opponent is found before starting match
+  useEffect(() => {
+    if (!isOpponentFound || countdown === null) return;
+    if (countdown > 0) {
+      const timer = setTimeout(() => {
+        setCountdown((c) => c - 1);
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+    if (countdown === 0 && pendingMatchData) {
+      const match = pendingMatchData;
+      setIsSearching(false);
+      setIsOpponentFound(false);
+      setMatchedOpponent(null);
+      setPendingMatchData(null);
+      setCountdown(null);
+      onMatchFound(match);
+    }
+  }, [isOpponentFound, countdown, pendingMatchData, onMatchFound]);
 
   // Listen for real Socket.IO events (FR-03, AC-01)
   useEffect(() => {
@@ -277,15 +379,35 @@ export const LobbyPage = ({ onMatchFound }) => {
 
     const handleMatchFound = (matchData) => {
       console.log('[Lobby] Match verified and paired by server:', matchData);
-      setIsSearching(false);
-      setShowTimeoutModal(false);
+      setPendingMatchData(matchData);
       setMatchError(null);
-      onMatchFound(matchData);
+
+      // Find opponent from matchData payload
+      let opp = null;
+      if (matchData?.opponent) {
+        opp = matchData.opponent;
+      } else if (matchData?.players) {
+        const otherPlayer = Object.values(matchData.players).find(
+          (p) => String(p.userId) !== String(user?._id) && p.username !== user?.username
+        );
+        if (otherPlayer) opp = otherPlayer;
+      }
+
+      setMatchedOpponent(opp || {
+        username: 'Rival Challenger',
+        rank: 'Bronze',
+        tier: 'Bronze',
+        xp: 100,
+      });
+
+      setIsOpponentFound(true);
+      setCountdown(3);
     };
 
     const handleMatchError = (data) => {
       console.warn('[Lobby] Battle queue error:', data);
       setIsSearching(false);
+      setIsOpponentFound(false);
 
       let msg = data?.message || 'Cannot start duel.';
       if (data?.code === ERROR_CODES.CATEGORY_HAS_NO_QUESTIONS) {
@@ -303,12 +425,24 @@ export const LobbyPage = ({ onMatchFound }) => {
 
     const handleQueueLeft = () => {
       setIsSearching(false);
+      setIsCancelling(false);
+      setIsOpponentFound(false);
     };
 
     const handleQueueTimeout = (data) => {
-      console.warn('[Lobby] Matchmaking timed out from server (20s):', data);
+      if (isOpponentFound) return;
+      console.warn('[Lobby] Matchmaking timed out from server (60s):', data);
       setIsSearching(false);
       setShowTimeoutModal(true);
+    };
+
+    const handleQueueStatus = (data) => {
+      if (data) {
+        setQueueStatus({
+          inCategory: data.categoryQueued !== undefined ? data.categoryQueued : (data.inCategory || 0),
+          totalQueued: data.totalQueued || 0,
+        });
+      }
     };
 
     socket.on('matchFound', handleMatchFound);
@@ -318,6 +452,8 @@ export const LobbyPage = ({ onMatchFound }) => {
     socket.on('queue_left', handleQueueLeft);
     socket.on('queue_timeout', handleQueueTimeout);
     socket.on('matchmaking_timeout', handleQueueTimeout);
+    socket.on('queue_status', handleQueueStatus);
+    socket.on('queue_joined', handleQueueStatus);
 
     return () => {
       socket.off('matchFound', handleMatchFound);
@@ -327,8 +463,10 @@ export const LobbyPage = ({ onMatchFound }) => {
       socket.off('queue_left', handleQueueLeft);
       socket.off('queue_timeout', handleQueueTimeout);
       socket.off('matchmaking_timeout', handleQueueTimeout);
+      socket.off('queue_status', handleQueueStatus);
+      socket.off('queue_joined', handleQueueStatus);
     };
-  }, [socket, onMatchFound, loadLiveCategories]);
+  }, [socket, user, loadLiveCategories, isOpponentFound]);
 
   const selectedCategoryDoc = categories.find((c) => c.slug === selectedCategory);
   const isSelectedPlayable = Boolean(
@@ -356,15 +494,30 @@ export const LobbyPage = ({ onMatchFound }) => {
 
     setMatchError(null);
     setShowTimeoutModal(false);
+    setIsOpponentFound(false);
+    setMatchedOpponent(null);
+    setPendingMatchData(null);
+    setCountdown(null);
+    setSearchTime(0);
+    setIsCancelling(false);
     setIsSearching(true);
     socket.emit('findOpponent', { category: selectedCategory });
   };
 
   const handleCancelSearch = () => {
-    if (!socket) return;
+    if (!socket || isCancelling || isOpponentFound) return;
+    setIsCancelling(true);
     socket.emit('leave_queue');
-    setIsSearching(false);
-    setShowTimeoutModal(false);
+    setTimeout(() => {
+      setIsSearching(false);
+      setIsCancelling(false);
+      setShowTimeoutModal(false);
+      setIsOpponentFound(false);
+      setMatchedOpponent(null);
+      setPendingMatchData(null);
+      setCountdown(null);
+      setSearchTime(0);
+    }, 250);
   };
 
   return (
@@ -420,7 +573,7 @@ export const LobbyPage = ({ onMatchFound }) => {
           zIndex: 0,
           pointerEvents: 'none',
           overflow: 'hidden',
-          opacity: 0.35,
+          opacity: 0.06,
         }}
       >
         <RainingLetters
@@ -528,12 +681,14 @@ export const LobbyPage = ({ onMatchFound }) => {
             <Sparkles size={12} /> Competitive Arena
           </span>
           <span
-            title="Active challengers currently dueling and queueing in the arena"
+            title="Real-time matchmaking pool"
             className="badge badge-success"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'help' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
           >
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10b981', display: 'inline-block', boxShadow: '0 0 8px #10b981' }} />
-            LIVE &bull; 14 in Queue
+            {queueStatus.totalQueued > 0
+              ? `LIVE • ${queueStatus.totalQueued} in Queue`
+              : 'LIVE • Instant 1v1 Battle'}
           </span>
         </div>
         <div style={{ minHeight: '3.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -563,56 +718,398 @@ export const LobbyPage = ({ onMatchFound }) => {
 
       {/* Searching State */}
       {isSearching ? (
-        <div className="card" style={{ textAlign: 'center', padding: '3.5rem 2rem' }}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Finding an opponent"
+          className="card"
+          style={{
+            maxWidth: '540px',
+            margin: '0 auto',
+            textAlign: 'center',
+            padding: '2.5rem 2rem',
+            position: 'relative',
+            background: 'linear-gradient(180deg, #131c2a 0%, #0c131d 100%)',
+            border: isOpponentFound ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(99, 102, 241, 0.3)',
+            borderRadius: '20px',
+            boxShadow: isOpponentFound
+              ? '0 24px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(16, 185, 129, 0.2)'
+              : '0 24px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(99, 102, 241, 0.15)',
+            transition: 'all 0.3s ease',
+          }}
+        >
+          <style>{`
+            @keyframes swordRipple {
+              0% { transform: scale(0.9); opacity: 0.8; }
+              50% { transform: scale(1.3); opacity: 0.25; }
+              100% { transform: scale(1.6); opacity: 0; }
+            }
+            .sword-ripple-wrapper {
+              position: relative;
+            }
+            .sword-ripple-ring {
+              position: absolute;
+              inset: -8px;
+              border-radius: 50%;
+              border: 2px solid rgba(99, 102, 241, 0.6);
+              pointer-events: none;
+              animation: swordRipple 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+            }
+            .sword-ripple-ring.ring-2 {
+              animation-delay: 1.1s;
+            }
+            @keyframes slideInRight {
+              from { transform: translateX(30px); opacity: 0; }
+              to { transform: translateX(0); opacity: 1; }
+            }
+            .opponent-slide-in {
+              animation: slideInRight 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .sword-ripple-ring {
+                animation: none !important;
+                display: none;
+              }
+              .opponent-slide-in {
+                animation: none !important;
+              }
+            }
+          `}</style>
+
+          {/* Connection loss warning */}
+          {!connected && (
+            <div
+              style={{
+                background: 'rgba(245, 158, 11, 0.15)',
+                border: '1px solid rgba(245, 158, 11, 0.4)',
+                color: '#fbbf24',
+                borderRadius: '10px',
+                padding: '0.5rem 0.85rem',
+                marginBottom: '1.25rem',
+                fontSize: '0.85rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                fontWeight: 600,
+              }}
+            >
+              <WifiOff size={16} aria-hidden="true" />
+              <span>Connection lost, reconnecting…</span>
+            </div>
+          )}
+
+          {/* Animated Crossed Swords Badge with Ripple */}
+          <div className="sword-ripple-wrapper" style={{ width: 84, height: 84, margin: '0 auto 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {!isOpponentFound && <div className="sword-ripple-ring ring-1" />}
+            {!isOpponentFound && <div className="sword-ripple-ring ring-2" />}
+            <div
+              style={{
+                width: 80,
+                height: 80,
+                borderRadius: '50%',
+                background: isOpponentFound ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'var(--accent-gradient)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: isOpponentFound ? '0 0 35px rgba(16, 185, 129, 0.5)' : '0 0 35px var(--accent-glow)',
+                transition: 'all 0.3s ease',
+                zIndex: 2,
+              }}
+            >
+              <Swords size={38} color="#ffffff" aria-hidden="true" />
+            </div>
+          </div>
+
+          {/* Accessible Status Text */}
+          <div role="status" aria-live="polite">
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, marginBottom: '0.4rem', color: '#ffffff', letterSpacing: '-0.02em' }}>
+              {isOpponentFound ? (
+                <span style={{ color: '#34d399', display: 'inline-flex', alignItems: 'center', gap: '8px', justifyContent: 'center' }}>
+                  <CheckCircle size={22} aria-hidden="true" /> Opponent Found! Starting in {countdown}...
+                </span>
+              ) : (
+                queueStatus.inCategory > 1
+                  ? `${queueStatus.inCategory} searching in ${selectedCategoryDoc?.displayName || selectedCategoryDoc?.name || selectedCategory}`
+                  : `Looking for an opponent in ${selectedCategoryDoc?.displayName || selectedCategoryDoc?.name || selectedCategory}…`
+              )}
+            </h2>
+            <p style={{ color: '#cbd5e1', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
+              {isOpponentFound
+                ? 'Both challengers verified. Synchronizing quiz round...'
+                : 'Matchmaking in progress. Preparing server-authoritative battle.'}
+            </p>
+          </div>
+
+          {/* VS Matchup Presentation: You vs Opponent */}
           <div
-            className="pulse-anim"
             style={{
-              width: 80,
-              height: 80,
-              borderRadius: '50%',
-              background: 'var(--accent-gradient)',
-              display: 'inline-flex',
+              display: 'grid',
+              gridTemplateColumns: '1fr auto 1fr',
               alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 0 30px var(--accent-glow)',
+              gap: '1rem',
+              background: 'rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '16px',
+              padding: '1.25rem 1rem',
               marginBottom: '1.5rem',
             }}
           >
-            <Swords size={36} color="#ffffff" />
+            {/* Player Side */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
+              <img
+                src={getAvatarUrl(user?.avatarUrl)}
+                alt={user?.displayName || user?.username || 'You'}
+                style={{
+                  width: '54px',
+                  height: '54px',
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                  border: '2px solid #6366f1',
+                  boxShadow: '0 0 15px rgba(99, 102, 241, 0.35)',
+                }}
+              />
+              <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#ffffff', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.displayName || user?.username || 'You'}
+              </span>
+              <span
+                style={{
+                  background: 'rgba(99, 102, 241, 0.15)',
+                  color: '#a5b4fc',
+                  border: '1px solid rgba(99, 102, 241, 0.3)',
+                  padding: '0.15rem 0.6rem',
+                  borderRadius: '9999px',
+                  fontSize: '0.725rem',
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                You: {normalizeTier(user?.rank || user?.tier, user?.xp)} · {user?.xp || 0} XP
+              </span>
+            </div>
+
+            {/* VS Badge */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              {isOpponentFound ? (
+                <div
+                  style={{
+                    width: '42px',
+                    height: '42px',
+                    borderRadius: '50%',
+                    background: '#10b981',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 900,
+                    fontSize: '1.25rem',
+                    boxShadow: '0 0 20px rgba(16, 185, 129, 0.6)',
+                  }}
+                >
+                  {countdown}
+                </div>
+              ) : (
+                <div
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.08)',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    color: '#e2e8f0',
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 800,
+                    fontSize: '0.8rem',
+                    letterSpacing: '0.05em',
+                  }}
+                >
+                  VS
+                </div>
+              )}
+            </div>
+
+            {/* Opponent Side */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
+              {isOpponentFound && matchedOpponent ? (
+                <div className="opponent-slide-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
+                  <img
+                    src={getAvatarUrl(matchedOpponent.avatarUrl)}
+                    alt={matchedOpponent.displayName || matchedOpponent.username || 'Rival'}
+                    style={{
+                      width: '54px',
+                      height: '54px',
+                      borderRadius: '50%',
+                      objectFit: 'cover',
+                      border: '2px solid #10b981',
+                      boxShadow: '0 0 15px rgba(16, 185, 129, 0.4)',
+                    }}
+                  />
+                  <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#ffffff', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {matchedOpponent.displayName || matchedOpponent.username || 'Rival'}
+                  </span>
+                  <span
+                    style={{
+                      background: 'rgba(16, 185, 129, 0.15)',
+                      color: '#6ee7b7',
+                      border: '1px solid rgba(16, 185, 129, 0.3)',
+                      padding: '0.15rem 0.6rem',
+                      borderRadius: '9999px',
+                      fontSize: '0.725rem',
+                      fontWeight: 700,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {normalizeTier(matchedOpponent.rank || matchedOpponent.tier, matchedOpponent.xp)} · Rival
+                  </span>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
+                  <div
+                    style={{
+                      width: '54px',
+                      height: '54px',
+                      borderRadius: '50%',
+                      border: '2px dashed rgba(129, 140, 248, 0.5)',
+                      background: 'rgba(99, 102, 241, 0.08)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#818cf8',
+                    }}
+                  >
+                    <HelpCircle size={28} aria-hidden="true" />
+                  </div>
+                  <span style={{ fontWeight: 600, fontSize: '0.9rem', color: '#94a3b8' }}>
+                    Searching...
+                  </span>
+                  <span
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.05)',
+                      color: '#94a3b8',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      padding: '0.15rem 0.6rem',
+                      borderRadius: '9999px',
+                      fontSize: '0.725rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Waiting for Rival...
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.5rem' }}>
-            Searching for Opponent...
-          </h2>
-          <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
-            Category: <strong style={{ color: '#818cf8', textTransform: 'capitalize' }}>{selectedCategoryDoc?.name || selectedCategory}</strong>
-          </p>
+          {/* 60-Second Progress Bar & Timer */}
+          <div style={{ marginBottom: '1.5rem' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: '0.875rem',
+                color: '#cbd5e1',
+                fontWeight: 600,
+                marginBottom: '0.5rem',
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Clock size={15} color="#818cf8" aria-hidden="true" />
+                {isOpponentFound
+                  ? 'Matched!'
+                  : `Searching… ${formatTime(searchTime)} (times out at ${formatTime(MATCHMAKING_TIMEOUT_SECONDS)})`}
+              </span>
+              <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>
+                {isOpponentFound ? 'Ready' : `${Math.round((searchTime / MATCHMAKING_TIMEOUT_SECONDS) * 100)}%`}
+              </span>
+            </div>
 
+            <div
+              style={{
+                height: '6px',
+                width: '100%',
+                background: 'rgba(255, 255, 255, 0.08)',
+                borderRadius: '9999px',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: isOpponentFound ? '100%' : `${Math.min(100, (searchTime / MATCHMAKING_TIMEOUT_SECONDS) * 100)}%`,
+                  background: isOpponentFound
+                    ? 'linear-gradient(90deg, #10b981 0%, #34d399 100%)'
+                    : 'linear-gradient(90deg, #6366f1 0%, #a855f7 100%)',
+                  borderRadius: '9999px',
+                  transition: 'width 1s linear',
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Match Details & Rotating Tip (from shared config) */}
           <div
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              background: 'var(--bg-input)',
-              padding: '0.5rem 1rem',
-              borderRadius: 'var(--radius-full)',
-              marginBottom: '2rem',
-              color: 'var(--text-muted)',
-              fontSize: '0.9rem',
+              background: 'rgba(255, 255, 255, 0.02)',
+              border: '1px solid rgba(255, 255, 255, 0.06)',
+              borderRadius: '12px',
+              padding: '0.85rem 1rem',
+              marginBottom: '1.75rem',
+              fontSize: '0.85rem',
+              color: '#94a3b8',
+              textAlign: 'left',
             }}
           >
-            <Loader2 size={16} className="spin" style={{ animation: 'spin 1s linear infinite' }} />
-            <span>Time in queue: {searchTime}s / {MATCHMAKING_TIMEOUT_SECONDS}s (Pairing with rival...)</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', color: '#cbd5e1', fontWeight: 600 }}>
+              <span>Match Settings</span>
+              <span style={{ color: '#818cf8' }}>
+                {QUESTIONS_PER_MATCH} questions · {DEFAULT_QUESTION_TIME_LIMIT}s each
+              </span>
+            </div>
+            <div style={{ color: '#94a3b8', fontSize: '0.825rem', lineHeight: 1.4 }}>
+              💡 {ROTATING_TIPS[tipIndex]}
+            </div>
           </div>
 
-          <div>
+          {/* Action Buttons: Cancel & Change Category */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', alignItems: 'center' }}>
             <button
+              ref={cancelButtonRef}
               type="button"
+              disabled={isCancelling || isOpponentFound}
               onClick={handleCancelSearch}
               className="btn btn-secondary"
+              style={{
+                width: '100%',
+                padding: '0.85rem',
+                fontSize: '0.95rem',
+                fontWeight: 700,
+                opacity: (isCancelling || isOpponentFound) ? 0.6 : 1,
+                cursor: (isCancelling || isOpponentFound) ? 'not-allowed' : 'pointer',
+              }}
               aria-label="Cancel searching for an opponent"
             >
-              Cancel
+              {isCancelling ? 'Cancelling…' : 'Cancel Matchmaking'}
+            </button>
+
+            <button
+              type="button"
+              disabled={isCancelling || isOpponentFound}
+              onClick={handleCancelSearch}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#818cf8',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                cursor: (isCancelling || isOpponentFound) ? 'not-allowed' : 'pointer',
+                textDecoration: 'underline',
+                padding: '0.25rem',
+              }}
+            >
+              Change category / Back to Arena
             </button>
           </div>
         </div>
@@ -856,7 +1353,7 @@ export const LobbyPage = ({ onMatchFound }) => {
                 marginBottom: '0.75rem',
               }}
             >
-              Matchmaking Timeout (20s)
+              Matchmaking Timeout (1:00)
             </div>
 
             <h3
@@ -869,7 +1366,7 @@ export const LobbyPage = ({ onMatchFound }) => {
                 letterSpacing: '-0.02em',
               }}
             >
-              Oops! No Rival Found
+              Oops! Matchmaking Timeout
             </h3>
 
             <p
@@ -880,7 +1377,7 @@ export const LobbyPage = ({ onMatchFound }) => {
                 marginBottom: '1.75rem',
               }}
             >
-              No opponent was matched in <strong style={{ color: '#e2e8f0', textTransform: 'capitalize' }}>{selectedCategoryDoc?.name || selectedCategory}</strong> within the 20-second window. Would you like to try again or choose another category?
+              No opponent was matched in <strong style={{ color: '#e2e8f0', textTransform: 'capitalize' }}>{selectedCategoryDoc?.displayName || selectedCategoryDoc?.name || selectedCategory}</strong> within the 60-second window. Would you like to try again or return to the Arena?
             </p>
 
             {/* Action Buttons */}
@@ -943,7 +1440,7 @@ export const LobbyPage = ({ onMatchFound }) => {
                   e.currentTarget.style.color = '#cbd5e1';
                 }}
               >
-                Choose Another Category
+                Back to Arena
               </button>
             </div>
           </div>

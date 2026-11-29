@@ -192,6 +192,8 @@ export const RainingLetters: React.FC<RainingLettersProps> = ({
 
   useEffect(() => {
     if (characters.length === 0) return
+    const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prefersReducedMotion) return
 
     const updateActiveIndices = () => {
       const newActiveIndices = new Set<number>()
@@ -207,6 +209,8 @@ export const RainingLetters: React.FC<RainingLettersProps> = ({
   }, [characters.length])
 
   useEffect(() => {
+    const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prefersReducedMotion) return
     let animationFrameId: number
 
     const updatePositions = () => {
