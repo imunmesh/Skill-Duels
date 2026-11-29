@@ -15,6 +15,7 @@
     "test:weekly": "node src/scripts/test-weekly-reset.js",
     "test:rate-limit": "node src/scripts/test-rate-limit.js",
     "test:validation": "node src/scripts/test-question-validation.js",
+    "test:security": "node src/scripts/test-security.js",
     "seed": "node src/scripts/seed.js --allow-dev-seed",
     "test:match": "node src/socket/testClient.js",
     "verify": "node src/scripts/verify-e2e.js"
@@ -25,6 +26,7 @@
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.3.1",
     "multer": "^2.5.0",

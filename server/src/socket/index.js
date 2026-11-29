@@ -155,6 +155,14 @@ const initSocketServer = (httpServer) => {
      */
     socket.on('submit_answer', (data, callback) => {
       try {
+        if (!data || typeof data !== 'object') {
+          if (typeof callback === 'function') callback({ success: false, error: 'Invalid payload' });
+          return;
+        }
+        if (typeof data.matchId !== 'string' || !Number.isInteger(data.questionIndex) || !Number.isInteger(data.selectedOptionIndex)) {
+          if (typeof callback === 'function') callback({ success: false, error: 'Invalid payload types' });
+          return;
+        }
         if (isThrottled(socket, 'submit_answer', 200)) {
           if (typeof callback === 'function') {
             callback({ success: false, error: 'Throttled' });

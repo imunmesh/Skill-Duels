@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const path = require('path');
 const authRoutes = require('./routes/auth.routes');
 const testRoutes = require('./routes/test.routes');
@@ -16,6 +17,13 @@ const app = express();
 if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === '1') {
   app.set('trust proxy', 1);
 }
+
+// Security headers with Helmet (NFR-03)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 
 // General API rate limiter (NFR-03)
 app.use('/api', apiLimiter);

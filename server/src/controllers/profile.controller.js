@@ -1,15 +1,23 @@
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const User = require('../models/User');
 const { SKILLS_CATALOG, ALL_SKILLS } = require('../constants/skills');
 const { getDisplayStreak } = require('../services/streak');
 
 /**
  * Validate actual binary content type via magic bytes
- * Ensures real jpg, png, or webp format regardless of extension
+ * Ensures real jpg, png, or webp format regardless of extension.
+ * Strictly rejects SVG or executable files.
  */
 const detectImageMimeType = (buffer) => {
   if (!buffer || buffer.length < 12) return null;
+
+  // Reject SVG and XML explicitly
+  const headStr = buffer.slice(0, 100).toString('utf8').toLowerCase();
+  if (headStr.includes('<svg') || headStr.includes('<?xml')) {
+    return null;
+  }
 
   // JPEG: FF D8 FF
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
@@ -96,6 +104,30 @@ const getMyProfile = async (req, res, next) => {
  */
 const updateProfile = async (req, res, next) => {
   try {
+    // Mass assignment prevention (Task 7): Reject any forbidden fields
+    const forbiddenFields = [
+      'xp',
+      'weeklyXP',
+      'weekKey',
+      'tier',
+      'rank',
+      'role',
+      'streak',
+      'badges',
+      'passwordHash',
+      'password',
+      'email',
+      'stats',
+    ];
+    for (const key of Object.keys(req.body)) {
+      if (forbiddenFields.includes(key)) {
+        return res.status(400).json({
+          success: false,
+          message: `Field '${key}' cannot be modified. Only displayName, bio, and skills are editable.`,
+        });
+      }
+    }
+
     const { displayName, bio, skills, avatarUrl } = req.body;
 
     // Security: Only owner can modify their profile
@@ -201,7 +233,8 @@ const uploadAvatar = async (req, res, next) => {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
 
-    const filename = `avatar_${req.user.id}_${Date.now()}.${extension}`;
+    const randomSuffix = crypto.randomBytes(16).toString('hex');
+    const filename = `avatar_${req.user.id}_${randomSuffix}.${extension}`;
     const filePath = path.join(uploadsDir, filename);
 
     // Write file to disk as backup

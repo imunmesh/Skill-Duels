@@ -31,11 +31,25 @@ const register = async (req, res, next) => {
   try {
     const { username, email, password } = req.body;
 
-    // 1. Basic validation
-    if (!username || !email || !password) {
+    // 1. Basic validation & NoSQL injection mitigation
+    if (typeof username !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'Username, email, and password must be strings.',
+      });
+    }
+
+    if (!username.trim() || !email.trim() || !password) {
       return res.status(400).json({
         success: false,
         message: 'Please provide username, email, and password.',
+      });
+    }
+
+    if (req.body.role !== undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'Role cannot be specified during registration; all new accounts are registered as players.',
       });
     }
 
@@ -110,8 +124,15 @@ const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    // 1. Validate request payload
-    if (!email || !password) {
+    // 1. Validate request payload & NoSQL injection mitigation
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'Email and password must be strings.',
+      });
+    }
+
+    if (!email.trim() || !password) {
       return res.status(400).json({
         success: false,
         message: 'Please provide email and password.',

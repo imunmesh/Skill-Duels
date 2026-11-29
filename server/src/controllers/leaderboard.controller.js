@@ -296,7 +296,6 @@ const getUserProgression = async (req, res, next) => {
       profile: {
         id: user._id,
         username: user.username,
-        email: user.email,
         role: user.role,
         xp: user.xp,
         weeklyXP: effectiveWeeklyXP,
