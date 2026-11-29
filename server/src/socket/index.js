@@ -8,6 +8,7 @@ const {
   handleSocketDisconnectRematch,
   cancelPendingRematchesForUser,
 } = require('./rematch');
+const { isThrottled } = require('./throttler');
 
 /**
  * Configure and initialize Socket.IO server (FR-03, FR-04, FR-05)
@@ -50,73 +51,87 @@ const initSocketServer = (httpServer) => {
     }
 
     /**
-     * Event: Join Matchmaking Queue / Find Opponent (FR-03)
+     * Event: Join Matchmaking Queue / Find Opponent (FR-03, NFR-03)
      * Payload: { category?: 'technical' | 'aptitude' | 'logical' | 'dsa' | 'ml' | 'web-dev' }
      */
     const handleFindOpponent = async ({ category = 'technical' } = {}) => {
-      // Cancel any pending rematch involving this user since they are queueing for another battle
-      cancelPendingRematchesForUser(io, userId, 'left');
-
-      // 1. Double-click prevention: do not enqueue if already queued or actively matching
-      if (matchmaking.isQueued(socket.id) || matchmaking.isQueued(userId)) {
-        console.warn(`[Matchmaking] Duplicate queue attempt prevented for ${username}`);
-        return;
-      }
-
-      // 2. Prevent queueing if already in an active match
-      const activeOngoingMatch = matchManager.userToMatch.get(userId);
-      if (activeOngoingMatch) {
-        socket.emit('matchError', {
-          code: 'ACTIVE_MATCH_EXISTS',
-          message: 'You already have a battle in progress. Please rejoin or finish it.',
-          category,
-        });
-        return;
-      }
-
-      // 3. Check Point b): Verify that category has at least QUESTIONS_PER_MATCH (5) active questions
-      const checkResult = await checkCategoryPlayable(category);
-      if (!checkResult.playable) {
-        console.warn(`[Matchmaking] Blocked queue join: ${checkResult.error?.message}`);
-        const errorPayload = {
-          code: checkResult.error?.code || (checkResult.questionCount === 0 ? ERROR_CODES.CATEGORY_HAS_NO_QUESTIONS : ERROR_CODES.CATEGORY_NOT_ENOUGH_QUESTIONS),
-          message: checkResult.error?.message || `Category ${category} does not have enough active questions.`,
-          category: checkResult.categoryName || category,
-          available: checkResult.questionCount,
-          required: QUESTIONS_PER_MATCH,
-        };
-
-        // Emit matchError and queue_error ONLY to this player socket
-        socket.emit('matchError', errorPayload);
-        socket.emit('queue_error', errorPayload);
-        return;
-      }
-
-      // 4. Edge Case: Check if player disconnected during the async validation
-      if (!socket.connected) {
-        matchmaking.dequeue(socket.id);
-        matchmaking.dequeue(userId);
-        return;
-      }
-
-      // 5. Add to queue and pair when opponent is found
-      matchmaking.enqueue(
-        {
-          userId,
-          username,
-          socketId: socket.id,
-          category,
-        },
-        (player1, player2, matchedCategory) => {
-          // Pair players into room and start match (Check Point c runs inside createMatch)
-          matchManager.createMatch(io, player1, player2, matchedCategory);
+      try {
+        if (isThrottled(socket, 'findOpponent', 800)) {
+          return;
         }
-      );
 
-      socket.emit('queue_joined', {
-        category,
-        message: `Searching for an opponent in '${checkResult.categoryName}'...`,
-      });
+        // Cancel any pending rematch involving this user since they are queueing for another battle
+        cancelPendingRematchesForUser(io, userId, 'left');
+
+        // 1. Double-click prevention: do not enqueue if already queued or actively matching
+        if (matchmaking.isQueued(socket.id) || matchmaking.isQueued(userId)) {
+          console.warn(`[Matchmaking] Duplicate queue attempt prevented for ${username}`);
+          return;
+        }
+
+        // 2. Prevent queueing if already in an active match
+        const activeOngoingMatch = matchManager.userToMatch.get(userId);
+        if (activeOngoingMatch) {
+          socket.emit('matchError', {
+            code: 'ACTIVE_MATCH_EXISTS',
+            message: 'You already have a battle in progress. Please rejoin or finish it.',
+            category,
+          });
+          return;
+        }
+
+        // 3. Check Point b): Verify that category has at least QUESTIONS_PER_MATCH (5) active questions
+        const checkResult = await checkCategoryPlayable(category);
+        if (!checkResult.playable) {
+          console.warn(`[Matchmaking] Blocked queue join: ${checkResult.error?.message}`);
+          const errorPayload = {
+            code:
+              checkResult.error?.code ||
+              (checkResult.questionCount === 0
+                ? ERROR_CODES.CATEGORY_HAS_NO_QUESTIONS
+                : ERROR_CODES.CATEGORY_NOT_ENOUGH_QUESTIONS),
+            message:
+              checkResult.error?.message ||
+              `Category ${category} does not have enough active questions.`,
+            category: checkResult.categoryName || category,
+            available: checkResult.questionCount,
+            required: QUESTIONS_PER_MATCH,
+          };
+
+          // Emit matchError and queue_error ONLY to this player socket
+          socket.emit('matchError', errorPayload);
+          socket.emit('queue_error', errorPayload);
+          return;
+        }
+
+        // 4. Edge Case: Check if player disconnected during the async validation
+        if (!socket.connected) {
+          matchmaking.dequeue(socket.id);
+          matchmaking.dequeue(userId);
+          return;
+        }
+
+        // 5. Add to queue and pair when opponent is found
+        matchmaking.enqueue(
+          {
+            userId,
+            username,
+            socketId: socket.id,
+            category,
+          },
+          (player1, player2, matchedCategory) => {
+            // Pair players into room and start match (Check Point c runs inside createMatch)
+            matchManager.createMatch(io, player1, player2, matchedCategory);
+          }
+        );
+
+        socket.emit('queue_joined', {
+          category,
+          message: `Searching for an opponent in '${checkResult.categoryName}'...`,
+        });
+      } catch (err) {
+        console.error('[Socket] Error in handleFindOpponent:', err.message);
+      }
     };
 
     socket.on('findOpponent', handleFindOpponent);
@@ -126,18 +141,35 @@ const initSocketServer = (httpServer) => {
      * Event: Leave Matchmaking Queue
      */
     socket.on('leave_queue', () => {
-      const removed = matchmaking.dequeue(socket.id);
-      socket.emit('queue_left', { success: removed });
+      try {
+        const removed = matchmaking.dequeue(socket.id);
+        socket.emit('queue_left', { success: removed });
+      } catch (err) {
+        console.error('[Socket] Error in leave_queue:', err.message);
+      }
     });
 
     /**
-     * Event: Submit Question Answer (FR-05, AC-02)
+     * Event: Submit Question Answer (FR-05, AC-02, NFR-03)
      * Payload: { matchId: string, questionIndex: number, selectedOptionIndex: number }
      */
     socket.on('submit_answer', (data, callback) => {
-      const result = matchManager.submitAnswer(io, socket.id, data);
-      if (typeof callback === 'function') {
-        callback(result);
+      try {
+        if (isThrottled(socket, 'submit_answer', 200)) {
+          if (typeof callback === 'function') {
+            callback({ success: false, error: 'Throttled' });
+          }
+          return;
+        }
+        const result = matchManager.submitAnswer(io, socket.id, data);
+        if (typeof callback === 'function') {
+          callback(result);
+        }
+      } catch (err) {
+        console.error('[Socket] Error in submit_answer:', err.message);
+        if (typeof callback === 'function') {
+          callback({ success: false, error: 'Internal server error' });
+        }
       }
     });
 
@@ -146,8 +178,12 @@ const initSocketServer = (httpServer) => {
      * Payload: { matchId: string }
      */
     socket.on('tab_switch_detected', ({ matchId } = {}) => {
-      if (matchId) {
-        matchManager.recordTabWarning(io, socket.id, matchId);
+      try {
+        if (matchId) {
+          matchManager.recordTabWarning(io, socket.id, matchId);
+        }
+      } catch (err) {
+        console.error('[Socket] Error in tab_switch_detected:', err.message);
       }
     });
 
@@ -155,9 +191,16 @@ const initSocketServer = (httpServer) => {
      * Event: Reconnect to active match (NFR-04)
      */
     socket.on('reconnect_match', (_data, callback) => {
-      const result = matchManager.handleReconnect(io, socket, userId);
-      if (typeof callback === 'function') {
-        callback(result);
+      try {
+        const result = matchManager.handleReconnect(io, socket, userId);
+        if (typeof callback === 'function') {
+          callback(result);
+        }
+      } catch (err) {
+        console.error('[Socket] Error in reconnect_match:', err.message);
+        if (typeof callback === 'function') {
+          callback({ success: false, error: 'Reconnect failed' });
+        }
       }
     });
 

@@ -8,8 +8,17 @@ const questionRoutes = require('./routes/question.routes');
 const leaderboardRoutes = require('./routes/leaderboard.routes');
 const profileRoutes = require('./routes/profile.routes');
 const { notFound, errorHandler } = require('./middleware/error.middleware');
+const { apiLimiter } = require('./middleware/rateLimiter');
 
 const app = express();
+
+// Trust reverse proxy in production so rate limiter identifies real client IPs (NFR-03)
+if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === '1') {
+  app.set('trust proxy', 1);
+}
+
+// General API rate limiter (NFR-03)
+app.use('/api', apiLimiter);
 
 // Enable Cross-Origin Resource Sharing (configurable for frontend client)
 const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';

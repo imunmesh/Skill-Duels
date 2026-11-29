@@ -3,6 +3,7 @@ const Match = require('../models/Match');
 const matchManager = require('./matchManager');
 const matchmaking = require('./matchmaking');
 const { REMATCH_TTL_MS, MAX_REMATCHES_PER_PAIR_PER_DAY, ERROR_CODES } = require('../config/constants');
+const { isThrottled } = require('./throttler');
 
 /**
  * In-memory map of pending rematch offers
@@ -139,7 +140,11 @@ const registerRematchHandlers = (io, socket) => {
    * Payload: { matchId: string }
    */
   socket.on('rematchRequest', async ({ matchId } = {}) => {
-    if (!matchId) return;
+    try {
+      if (isThrottled(socket, 'rematchRequest', 800)) {
+        return;
+      }
+      if (!matchId) return;
 
     // a) Validate match exists and state === 'finished'
     let match = matchManager.matches.get(matchId);
@@ -326,7 +331,10 @@ const registerRematchHandlers = (io, socket) => {
         }
       }
     }
-  });
+  } catch (err) {
+    console.error('[Socket] Error in rematchRequest:', err.message);
+  }
+});
 
   /**
    * Event: rematchDecline
