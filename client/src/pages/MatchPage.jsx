@@ -680,7 +680,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
             color: '#94a3b8',
           }}
         >
-          {formatCategoryName(category)} • Duel #{initialMatchData?.matchId?.slice(-6) || 'LIVE'}
+          {displayCategory} • Duel #{initialMatchData?.matchId?.slice(-6) || 'LIVE'}
         </span>
         <button
           type="button"
