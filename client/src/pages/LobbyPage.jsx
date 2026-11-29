@@ -631,10 +631,36 @@ export const LobbyPage = ({ onMatchFound }) => {
 
       {/* Connection Warning Banner */}
       {!connected && (
-        <div className="alert alert-danger" role="alert" style={{ marginBottom: '1.5rem' }}>
-          <AlertCircle size={20} />
+        <div
+          className="alert alert-warning"
+          role="status"
+          aria-live="polite"
+          style={{
+            marginBottom: '1.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.75rem',
+            backgroundColor: 'rgba(245, 158, 11, 0.14)',
+            border: '1px solid rgba(245, 158, 11, 0.4)',
+            borderRadius: 'var(--radius-md)',
+            color: '#fef3c7',
+            padding: '0.85rem 1.25rem',
+          }}
+        >
+          <div
+            style={{
+              width: 18,
+              height: 18,
+              border: '2px solid rgba(245, 158, 11, 0.3)',
+              borderTopColor: '#f59e0b',
+              borderRadius: '50%',
+              animation: 'spin 1s linear infinite',
+              flexShrink: 0,
+            }}
+          />
           <div>
-            <strong>Connecting to live game server...</strong> {connectionError || 'Make sure the backend is running on port 5000.'}
+            <strong style={{ color: '#fbbf24' }}>Waking up the game server…</strong>{' '}
+            <span style={{ color: '#fde68a' }}>This can take up to a minute after a quiet period. Please wait.</span>
           </div>
         </div>
       )}
