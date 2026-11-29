@@ -210,7 +210,7 @@ export const AdminPage = () => {
         showAlert('Question updated successfully!');
       } else {
         await questionAPI.create(questionForm);
-        showAlert('New question created successfully! It is now live for duels (AC-06).');
+        showAlert('New question created successfully! It is now live for duels.');
       }
       setIsQuestionModalOpen(false);
       loadQuestions();
@@ -293,7 +293,7 @@ export const AdminPage = () => {
                 gap: '0.35rem',
               }}
             >
-              <Shield size={13} /> Admin Console &bull; FR-09
+              <Shield size={13} /> Question Management
             </span>
             <span
               className="badge"
@@ -360,7 +360,7 @@ export const AdminPage = () => {
             {totalQuestions}
           </div>
           <div style={{ fontSize: '0.775rem', color: '#10b981', marginTop: '0.25rem', fontWeight: 500 }}>
-            Live in MongoDB &bull; AC-06 Active
+            Live in MongoDB &bull; Active
           </div>
         </div>
 
@@ -414,7 +414,7 @@ export const AdminPage = () => {
             {QUESTIONS_PER_MATCH} Qs
           </div>
           <div style={{ fontSize: '0.775rem', color: '#818cf8', marginTop: '0.25rem', fontWeight: 500 }}>
-            Strict Category Isolation (AC-01)
+            Strict Category Isolation
           </div>
         </div>
       </div>

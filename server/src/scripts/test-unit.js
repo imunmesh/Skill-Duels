@@ -142,6 +142,47 @@ runTest('getWeekKey handles year boundaries correctly', () => {
 });
 
 // ----------------------------------------------------
+// 6. UI Cleanliness & Requirement ID Audit (Part 4-10)
+// ----------------------------------------------------
+console.log('6. UI Cleanliness & Requirement ID Audit:');
+
+runTest('Client JSX files must not expose requirement IDs (FR-xx, NFR-xx, AC-xx) in visible text', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const clientSrc = path.join(__dirname, '../../../client/src');
+  if (!fs.existsSync(clientSrc)) return;
+
+  const violations = [];
+  function scan(dir) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules' && entry.name !== 'dist') scan(full);
+      } else if (/\.(jsx|tsx)$/.test(entry.name)) {
+        const content = fs.readFileSync(full, 'utf8');
+        const lines = content.split('\n');
+        lines.forEach((line, idx) => {
+          const trimmed = line.trim();
+          if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) {
+            return;
+          }
+          const stripped = line
+            .replace(/\/\/.*$/, '')
+            .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+          if (/\b(FR|NFR|AC)-\d{2}\b|EDU-WEB-2026-115|Internal - Restricted/i.test(stripped)) {
+            violations.push(`${path.relative(clientSrc, full)}:${idx + 1}: ${line.trim()}`);
+          }
+        });
+      }
+    }
+  }
+  scan(clientSrc);
+  assert.strictEqual(violations.length, 0, `Found visible requirement IDs in client UI: \n${violations.join('\n')}`);
+});
+
+// ----------------------------------------------------
 // Summary Output
 // ----------------------------------------------------
 console.log('\n----------------------------------------------------');
