@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { categoryAPI } from '../services/api';
 import { QUESTIONS_PER_MATCH, DEFAULT_QUESTION_TIME_LIMIT, ERROR_CODES, MATCHMAKING_TIMEOUT_SECONDS } from '../constants/rules';
 import { normalizeTier, TIERS } from '../constants/tiers';
-import { getAvatarUrl } from '../utils/avatar';
+import { PlayerAvatar } from '../components/PlayerAvatar';
 import {
   Swords,
   Code,
@@ -883,17 +883,13 @@ export const LobbyPage = ({ onMatchFound }) => {
           >
             {/* Player Side */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
-              <img
-                src={getAvatarUrl(user?.avatarUrl)}
-                alt={user?.displayName || user?.username || 'You'}
-                style={{
-                  width: '54px',
-                  height: '54px',
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  border: '2px solid #6366f1',
-                  boxShadow: '0 0 15px rgba(99, 102, 241, 0.35)',
-                }}
+              <PlayerAvatar
+                avatarUrl={user?.avatarUrl}
+                name={user?.displayName || user?.username || 'You'}
+                size={54}
+                border="2px solid #6366f1"
+                background="linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)"
+                boxShadow="0 0 15px rgba(99, 102, 241, 0.35)"
               />
               <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#ffffff', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user?.displayName || user?.username || 'You'}
@@ -960,17 +956,14 @@ export const LobbyPage = ({ onMatchFound }) => {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
               {isOpponentFound && matchedOpponent ? (
                 <div className="opponent-slide-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
-                  <img
-                    src={getAvatarUrl(matchedOpponent.avatarUrl)}
-                    alt={matchedOpponent.displayName || matchedOpponent.username || 'Rival'}
-                    style={{
-                      width: '54px',
-                      height: '54px',
-                      borderRadius: '50%',
-                      objectFit: 'cover',
-                      border: '2px solid #10b981',
-                      boxShadow: '0 0 15px rgba(16, 185, 129, 0.4)',
-                    }}
+                  <PlayerAvatar
+                    avatarUrl={matchedOpponent.avatarUrl}
+                    name={matchedOpponent.displayName || matchedOpponent.username || 'Rival'}
+                    size={54}
+                    border="2px solid #10b981"
+                    background="rgba(16, 185, 129, 0.2)"
+                    color="#6ee7b7"
+                    boxShadow="0 0 15px rgba(16, 185, 129, 0.4)"
                   />
                   <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#ffffff', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {matchedOpponent.displayName || matchedOpponent.username || 'Rival'}

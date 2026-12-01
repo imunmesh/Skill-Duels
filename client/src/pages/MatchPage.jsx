@@ -14,7 +14,7 @@ import {
   Swords,
   Sparkles,
 } from 'lucide-react';
-import { getAvatarUrl } from '../utils/avatar';
+import { PlayerAvatar } from '../components/PlayerAvatar';
 
 const CATEGORY_DISPLAY_MAP = {
   dsa: 'Data Structures & Algorithms',
@@ -138,7 +138,10 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
   const { socket } = useSocket();
 
   const currentUserId = user?._id ? user._id.toString() : '';
-  const opponent = initialMatchData?.opponent || { userId: '', username: 'Opponent' };
+  const [syncedOpponent, setSyncedOpponent] = useState(null);
+  const opponent = syncedOpponent || initialMatchData?.opponent || { userId: '', username: 'Opponent' };
+  const opponentRef = useRef(opponent);
+  opponentRef.current = opponent;
 
   const [state, dispatch] = useReducer(battleReducer, {
     currentQuestion: null,
@@ -405,7 +408,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
         payload: {
           scores: sData.scores,
           currentUserId,
-          opponentId: opponent.userId,
+          opponentId: opponentRef.current?.userId,
           lastAnsweredBy: sData.lastAnsweredBy,
         },
       });
@@ -432,12 +435,15 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
 
     const handleMatchSync = (syncData) => {
       setIsCountdownDone(true);
+      if (syncData.opponent) {
+        setSyncedOpponent(syncData.opponent);
+      }
       dispatch({
         type: 'MATCH_SYNC',
         payload: {
           ...syncData,
           currentUserId,
-          opponentId: opponent?.userId,
+          opponentId: syncData.opponent?.userId || opponentRef.current?.userId,
         },
       });
     };
@@ -459,10 +465,11 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
     const handleOpponentTabWarning = (owData) => {
       const strikes = owData.strikeCount || 1;
       setOpponentStrikes(strikes);
+      const oppName = opponentRef.current?.displayName || opponentRef.current?.username || 'Opponent';
       setOpponentWarning({
         strikeCount: strikes,
         maxStrikes: owData.maxStrikes || 3,
-        message: `Fair Play: ${opponent.username} left the quiz window (Strike ${strikes}/3)`,
+        message: `Fair Play: ${oppName} left the quiz window (Strike ${strikes}/3)`,
       });
     };
 
@@ -492,7 +499,7 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
       socket.off('tab_warning', handleTabWarning);
       socket.off('opponent_tab_warning', handleOpponentTabWarning);
     };
-  }, [socket, currentUserId, opponent.userId, onMatchFinished]);
+  }, [socket, currentUserId, onMatchFinished]);
 
   // Timer urgency color & pulse
   const timerColor =
@@ -595,48 +602,38 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
           {/* Player vs Opponent Chips */}
           <div className="match-countdown-players" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: '50%',
-                  background: '#6366f1',
-                  color: '#ffffff',
-                  display: 'grid',
-                  placeItems: 'center',
-                  fontWeight: 800,
-                  fontSize: '0.9rem',
-                }}
-              >
-                {(user?.username || 'Y').charAt(0).toUpperCase()}
-              </div>
+              <PlayerAvatar
+                avatarUrl={user?.avatarUrl}
+                name={user?.displayName || user?.username || 'You'}
+                size={36}
+                border="2px solid #6366f1"
+                background="#6366f1"
+                fontSize="0.9rem"
+              />
               <div style={{ textAlign: 'left' }}>
                 <span style={{ fontSize: '0.75rem', color: '#818cf8', fontWeight: 800 }}>YOU</span>
-                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff' }}>{user?.username}</div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff' }}>
+                  {user?.displayName || user?.username}
+                </div>
               </div>
             </div>
 
             <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#475569' }}>VS</span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: '50%',
-                  background: '#f59e0b',
-                  color: '#ffffff',
-                  display: 'grid',
-                  placeItems: 'center',
-                  fontWeight: 800,
-                  fontSize: '0.9rem',
-                }}
-              >
-                {opponent.username.charAt(0).toUpperCase()}
-              </div>
+              <PlayerAvatar
+                avatarUrl={opponent?.avatarUrl}
+                name={opponent?.displayName || opponent?.username || 'Opponent'}
+                size={36}
+                border="2px solid #f59e0b"
+                background="#f59e0b"
+                fontSize="0.9rem"
+              />
               <div style={{ textAlign: 'left' }}>
                 <span style={{ fontSize: '0.75rem', color: '#f59e0b', fontWeight: 800 }}>OPPONENT</span>
-                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff' }}>{opponent.username}</div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff' }}>
+                  {opponent?.displayName || opponent?.username}
+                </div>
               </div>
             </div>
           </div>
@@ -855,44 +852,14 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
       >
         {/* Player 1 (You) - Left Side, Indigo Theme */}
         <div className="match-player-col" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          {user?.avatarUrl ? (
-            <img
-              src={getAvatarUrl(user.avatarUrl)}
-              alt="Avatar"
-              className="match-avatar-circle"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-              style={{
-                width: 48,
-                height: 48,
-                minWidth: 48,
-                borderRadius: '50%',
-                objectFit: 'cover',
-                border: '2px solid #6366f1',
-              }}
-            />
-          ) : (
-            <div
-              className="match-avatar-circle"
-              style={{
-                width: 48,
-                height: 48,
-                minWidth: 48,
-                borderRadius: '50%',
-                background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
-                border: '2px solid #6366f1',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 800,
-                fontSize: '1.2rem',
-                color: '#ffffff',
-              }}
-            >
-              {user?.username ? user.username.charAt(0).toUpperCase() : 'U'}
-            </div>
-          )}
+          <PlayerAvatar
+            avatarUrl={user?.avatarUrl}
+            name={user?.displayName || user?.username || 'You'}
+            size={48}
+            className="match-avatar-circle"
+            border="2px solid #6366f1"
+            background="linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)"
+          />
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.15rem' }}>
               <span className="badge match-player-badge" style={{ background: '#6366f1', color: '#ffffff', fontSize: '0.65rem', padding: '0.15rem 0.45rem', fontWeight: 800 }}>
@@ -1086,25 +1053,15 @@ export const MatchPage = ({ initialMatchData, onMatchFinished }) => {
             </div>
           </div>
 
-          <div
+          <PlayerAvatar
+            avatarUrl={opponent?.avatarUrl}
+            name={opponent?.displayName || opponent?.username || 'Opponent'}
+            size={48}
             className="match-avatar-circle"
-            style={{
-              width: 48,
-              height: 48,
-              minWidth: 48,
-              borderRadius: '50%',
-              background: 'rgba(245, 158, 11, 0.15)',
-              border: '2px solid #f59e0b',
-              color: '#f59e0b',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: '1.2rem',
-            }}
-          >
-            {opponent.username.charAt(0).toUpperCase()}
-          </div>
+            border="2px solid #f59e0b"
+            background="rgba(245, 158, 11, 0.15)"
+            color="#f59e0b"
+          />
         </div>
 
         {/* Live Head-to-Head Score Bar with Center Notch */}

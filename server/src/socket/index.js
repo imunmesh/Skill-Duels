@@ -129,6 +129,10 @@ const initSocketServer = (httpServer) => {
           {
             userId,
             username,
+            displayName: socket.user.displayName || username,
+            avatarUrl: socket.user.avatarUrl || '',
+            xp: socket.user.xp || 0,
+            rank: socket.user.rank || 'Bronze',
             socketId: socket.id,
             category,
           },

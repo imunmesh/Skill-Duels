@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { Swords, LogOut, Zap, Shield, Trophy, User as UserIcon, Medal, Award, Crown, Gem, AlertTriangle } from 'lucide-react';
 import { LiquidNavbar } from './ui/liquid-glass-navbar';
-import { getAvatarUrl } from '../utils/avatar';
+import { PlayerAvatar } from './PlayerAvatar';
 import { normalizeTier, getTierDetails } from '../constants/tiers';
 
 const VIEW_MAP = ['arena', 'leaderboard', 'profile'];
@@ -66,7 +66,6 @@ export const Navbar = ({ currentView, onNavigate }) => {
     handleAttemptNavigate(target);
   };
 
-  const userInitial = (user?.displayName || user?.username || 'U').charAt(0).toUpperCase();
   const activeNavIndex = VIEW_MAP.indexOf(currentView);
 
   const userTier = normalizeTier(user?.rank, user?.xp || 0);
@@ -263,39 +262,14 @@ export const Navbar = ({ currentView, onNavigate }) => {
                     }}
                     title="View My Profile"
                   >
-                    {user.avatarUrl ? (
-                      <img
-                        src={getAvatarUrl(user.avatarUrl)}
-                        alt="Avatar"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                        style={{
-                          width: 22,
-                          height: 22,
-                          borderRadius: '50%',
-                          objectFit: 'cover',
-                          border: '1px solid #818cf8',
-                        }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: 22,
-                          height: 22,
-                          borderRadius: '50%',
-                          background: 'var(--accent-gradient)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '0.7rem',
-                          fontWeight: 800,
-                          color: '#ffffff',
-                        }}
-                      >
-                        {userInitial}
-                      </div>
-                    )}
+                    <PlayerAvatar
+                      avatarUrl={user.avatarUrl}
+                      name={user.displayName || user.username || 'U'}
+                      size={22}
+                      border="1px solid #818cf8"
+                      background="var(--accent-gradient)"
+                      fontSize="0.7rem"
+                    />
                     <span className="nav-user-name" style={{ fontSize: '0.85rem', fontWeight: 600 }}>
                       {user.displayName || user.username}
                     </span>

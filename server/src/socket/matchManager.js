@@ -1,3 +1,5 @@
+const mongoose = require('mongoose');
+const User = require('../models/User');
 const {
   getPlayableQuestions,
   sanitizeQuestionForClient,
@@ -119,6 +121,45 @@ class MatchManager {
       return null;
     }
 
+    // Fetch fresh profile fields (avatarUrl, displayName, xp, rank) so post-login profile edits reflect immediately in battle
+    const freshProfiles = new Map();
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const ids = [player1.userId, player2.userId].filter((id) => mongoose.Types.ObjectId.isValid(id));
+        if (ids.length > 0) {
+          const users = await User.find({ _id: { $in: ids } })
+            .select('username displayName avatarUrl xp rank')
+            .lean();
+          for (const u of users) {
+            freshProfiles.set(u._id.toString(), u);
+          }
+        }
+      } catch (err) {
+        console.warn('[Match Engine] Could not fetch fresh player profiles:', err.message);
+      }
+    }
+
+    const p1Profile = freshProfiles.get(player1.userId?.toString()) || {};
+    const p2Profile = freshProfiles.get(player2.userId?.toString()) || {};
+
+    const p1Meta = {
+      userId: player1.userId,
+      username: p1Profile.username || player1.username,
+      displayName: p1Profile.displayName || player1.displayName || player1.username,
+      avatarUrl: p1Profile.avatarUrl ?? player1.avatarUrl ?? '',
+      xp: p1Profile.xp ?? player1.xp ?? 0,
+      rank: p1Profile.rank || player1.rank || 'Bronze',
+    };
+
+    const p2Meta = {
+      userId: player2.userId,
+      username: p2Profile.username || player2.username,
+      displayName: p2Profile.displayName || player2.displayName || player2.username,
+      avatarUrl: p2Profile.avatarUrl ?? player2.avatarUrl ?? '',
+      xp: p2Profile.xp ?? player2.xp ?? 0,
+      rank: p2Profile.rank || player2.rank || 'Bronze',
+    };
+
     const matchId = `match_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
     const matchState = {
@@ -134,8 +175,7 @@ class MatchManager {
       forfeitTimer: null,
       players: {
         [player1.userId]: {
-          userId: player1.userId,
-          username: player1.username,
+          ...p1Meta,
           socketId: player1.socketId,
           score: 0,
           tabWarnings: 0,
@@ -143,8 +183,7 @@ class MatchManager {
           answers: {}, // questionIndex -> { optionIndex, correct, points, responseTime }
         },
         [player2.userId]: {
-          userId: player2.userId,
-          username: player2.username,
+          ...p2Meta,
           socketId: player2.socketId,
           score: 0,
           tabWarnings: 0,
@@ -167,7 +206,7 @@ class MatchManager {
     if (s1) s1.join(matchId);
     if (s2) s2.join(matchId);
 
-    console.log(`[Match Engine] Match created: ${matchId} (${player1.username} vs ${player2.username})`);
+    console.log(`[Match Engine] Match created: ${matchId} (${p1Meta.username} vs ${p2Meta.username})`);
 
     // Prepare client-safe question set: secret answers stripped, identical order for both players (AC-01)
     const clientQuestions = questions.map((q, idx) => sanitizeQuestionForClient(q, idx, questions.length));
@@ -175,10 +214,7 @@ class MatchManager {
     const p1StartPayload = {
       matchId,
       category,
-      opponent: {
-        userId: player2.userId,
-        username: player2.username,
-      },
+      opponent: p2Meta,
       totalQuestions: questions.length,
       questions: clientQuestions,
     };
@@ -186,10 +222,7 @@ class MatchManager {
     const p2StartPayload = {
       matchId,
       category,
-      opponent: {
-        userId: player1.userId,
-        username: player1.username,
-      },
+      opponent: p1Meta,
       totalQuestions: questions.length,
       questions: clientQuestions,
     };
@@ -695,7 +728,14 @@ class MatchManager {
       scores: this.getScores(match),
       hasAnsweredCurrent: player.answers[match.currentQuestionIndex] !== undefined,
       opponent: opponentPlayer
-        ? { userId: opponentPlayer.userId, username: opponentPlayer.username }
+        ? {
+            userId: opponentPlayer.userId,
+            username: opponentPlayer.username,
+            displayName: opponentPlayer.displayName || opponentPlayer.username,
+            avatarUrl: opponentPlayer.avatarUrl || '',
+            xp: opponentPlayer.xp || 0,
+            rank: opponentPlayer.rank || 'Bronze',
+          }
         : null,
     };
 
