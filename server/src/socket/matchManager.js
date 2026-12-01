@@ -593,7 +593,18 @@ class MatchManager {
     io.to(match.room).emit('match_ended', finalPayload);
     console.log(`[Match Engine] Match ${matchId} concluded. Reason: ${reason}, Winner: ${winnerId || 'Draw'}`);
 
-    // Cleanup mappings after a retention window
+    // Immediately free connected players to queue a new match without waiting 30s,
+    // while keeping match metadata briefly for late reconnect messages & rematch lookup.
+    for (const p of playersList) {
+      if (this.socketToMatch.get(p.socketId) === matchId) {
+        this.socketToMatch.delete(p.socketId);
+      }
+      if (p.connected && this.userToMatch.get(p.userId) === matchId) {
+        this.userToMatch.delete(p.userId);
+      }
+    }
+
+    // Cleanup remaining match metadata after a 30s retention window
     setTimeout(() => {
       this.cleanupMatch(matchId);
     }, 30000);
@@ -745,6 +756,20 @@ class MatchManager {
     return { success: true, matchId };
   }
 
+  /**
+   * Returns matchId only if the user is in a non-finished (active) match.
+   */
+  getActiveMatchIdForUser(userId) {
+    if (!userId) return null;
+    const matchId = this.userToMatch.get(userId.toString()) || this.userToMatch.get(userId);
+    if (!matchId) return null;
+    const match = this.matches.get(matchId);
+    if (!match || match.state === 'finished') {
+      return null;
+    }
+    return matchId;
+  }
+
   getScores(match) {
     const scores = {};
     for (const p of Object.values(match.players)) {
@@ -758,8 +783,12 @@ class MatchManager {
     if (!match) return;
 
     for (const p of Object.values(match.players)) {
-      this.userToMatch.delete(p.userId);
-      this.socketToMatch.delete(p.socketId);
+      if (this.userToMatch.get(p.userId) === matchId) {
+        this.userToMatch.delete(p.userId);
+      }
+      if (this.socketToMatch.get(p.socketId) === matchId) {
+        this.socketToMatch.delete(p.socketId);
+      }
     }
     this.matches.delete(matchId);
   }

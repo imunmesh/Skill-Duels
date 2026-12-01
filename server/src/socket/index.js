@@ -43,7 +43,7 @@ const initSocketServer = (httpServer) => {
     registerRematchHandlers(io, socket);
 
     // Check if user has an ongoing match they can reconnect to
-    const activeMatchId = matchManager.userToMatch.get(userId);
+    const activeMatchId = matchManager.getActiveMatchIdForUser(userId);
     if (activeMatchId) {
       socket.emit('reconnect_available', {
         matchId: activeMatchId,
@@ -83,7 +83,7 @@ const initSocketServer = (httpServer) => {
         }
 
         // 2. Prevent queueing if already in an active match
-        const activeOngoingMatch = matchManager.userToMatch.get(userId);
+        const activeOngoingMatch = matchManager.getActiveMatchIdForUser(userId);
         if (activeOngoingMatch) {
           socket.emit('matchError', {
             code: 'ACTIVE_MATCH_EXISTS',
